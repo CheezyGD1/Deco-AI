@@ -1,0 +1,11 @@
+{
+  "geode": "v5.0.0",
+  "gd": {
+    "ios": "2.2091"
+  },
+  "id": "cheez.gd.decoai",
+  "name": "DECO AI",
+  "version": "v1.0.0",
+  "developer": "CheezyGD1",
+  "description": "A decoration planning assistant for Geometry Dash."
+}
