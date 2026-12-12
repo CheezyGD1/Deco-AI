@@ -183,7 +183,7 @@ protected:
 
         auto difficultyLabel = CCLabelBMFont::create("CHANGE DIFFICULTY", "bigFont.fnt");
         difficultyLabel->setScale(0.43f);
-        auto difficultyButton = CCMenuItemLabel::create(
+        auto difficultyButton = CCMenuItemSpriteExtra::create(
             difficultyLabel, this, menu_selector(DecoAIPopup::onDifficulty)
         );
         auto difficultyMenu = CCMenu::create();
@@ -193,7 +193,7 @@ protected:
 
         auto generateLabel = CCLabelBMFont::create("GENERATE TUTORIAL", "bigFont.fnt");
         generateLabel->setScale(0.52f);
-        auto generateButton = CCMenuItemLabel::create(
+        auto generateButton = CCMenuItemSpriteExtra::create(
             generateLabel, this, menu_selector(DecoAIPopup::onGenerate)
         );
         auto generateMenu = CCMenu::create();
