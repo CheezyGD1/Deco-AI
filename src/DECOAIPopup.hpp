@@ -2,119 +2,155 @@
 #pragma once
 
 #include <Geode/Geode.hpp>
-#include "DECOAI.hpp"
+#include <Geode/ui/TextInput.hpp>
+
+#include "TutorialGenerator.hpp"
+#include "TutorialPopup.hpp"
 
 using namespace geode::prelude;
 
-class TutorialPopup : public geode::Popup<> {
+class DecoAIPopup : public geode::Popup<> {
 protected:
-    DecoAI::Tutorial m_tutorial;
+    TextInput* m_promptInput = nullptr;
+    CCLabelBMFont* m_difficultyLabel = nullptr;
 
-    bool init(DecoAI::Tutorial tutorial) {
-        m_tutorial = tutorial;
+    int m_difficulty = 0;
 
-        if (!Popup::init(340.f, 300.f))
+    const char* getDifficultyName() {
+        switch (m_difficulty) {
+            case 1: return "Intermediate";
+            case 2: return "Advanced";
+            default: return "Beginner";
+        }
+    }
+
+    void onDifficulty(CCObject*) {
+        m_difficulty = (m_difficulty + 1) % 3;
+
+        std::string text =
+            std::string("Difficulty: ") + getDifficultyName();
+
+        m_difficultyLabel->setString(text.c_str());
+    }
+
+    void onGenerate(CCObject*) {
+        if (!m_promptInput)
+            return;
+
+        std::string prompt = m_promptInput->getString();
+
+        if (prompt.empty()) {
+            FLAlertLayer::create(
+                "DECO AI",
+                "Enter a decoration idea first!",
+                "OK"
+            )->show();
+            return;
+        }
+
+        auto tutorial = DecoAI::generateTutorial(
+            prompt,
+            static_cast<DecoAI::Difficulty>(m_difficulty)
+        );
+
+        TutorialPopup::create(tutorial)->show();
+    }
+
+    bool init() {
+        if (!Popup::init(340.f, 280.f))
             return false;
 
-        setTitle("Your Decoration Tutorial");
+        setTitle("DECO AI");
 
-        auto title = CCLabelBMFont::create(
-            m_tutorial.title.c_str(),
+        auto subtitle = CCLabelBMFont::create(
+            "YOUR GEOMETRY DASH DECORATION TUTOR",
             "bigFont.fnt"
         );
 
-        title->setScale(0.38f);
-        title->setPosition({170.f, 255.f});
-        m_mainLayer->addChild(title);
+        subtitle->setScale(0.36f);
+        subtitle->setPosition({170.f, 220.f});
+        m_mainLayer->addChild(subtitle);
 
-        auto objectsTitle = CCLabelBMFont::create(
-            "RECOMMENDED OBJECTS",
+        auto promptTitle = CCLabelBMFont::create(
+            "DESCRIBE YOUR DECORATION",
             "bigFont.fnt"
         );
 
-        objectsTitle->setScale(0.42f);
-        objectsTitle->setPosition({170.f, 220.f});
-        m_mainLayer->addChild(objectsTitle);
+        promptTitle->setScale(0.43f);
+        promptTitle->setPosition({170.f, 185.f});
+        m_mainLayer->addChild(promptTitle);
 
-        std::string objectsText;
-
-        for (auto const& object : m_tutorial.objects) {
-            objectsText += "- " + object + "\n";
-        }
-
-        auto objects = CCLabelBMFont::create(
-            objectsText.c_str(),
+        m_promptInput = TextInput::create(
+            290.f,
+            "Example: purple futuristic city...",
             "chatFont.fnt"
         );
 
-        objects->setScale(0.38f);
-        objects->setPosition({170.f, 190.f});
-        m_mainLayer->addChild(objects);
+        m_promptInput->setPosition({170.f, 145.f});
+        m_mainLayer->addChild(m_promptInput);
 
-        auto colorsTitle = CCLabelBMFont::create(
-            "COLOR PALETTE",
+        m_difficultyLabel = CCLabelBMFont::create(
+            "Difficulty: Beginner",
             "bigFont.fnt"
         );
 
-        colorsTitle->setScale(0.42f);
-        colorsTitle->setPosition({170.f, 145.f});
-        m_mainLayer->addChild(colorsTitle);
+        m_difficultyLabel->setScale(0.48f);
+        m_difficultyLabel->setPosition({170.f, 105.f});
+        m_mainLayer->addChild(m_difficultyLabel);
 
-        std::string colorsText;
-
-        for (auto const& color : m_tutorial.colors) {
-            colorsText += color + "   ";
-        }
-
-        auto colors = CCLabelBMFont::create(
-            colorsText.c_str(),
-            "chatFont.fnt"
-        );
-
-        colors->setScale(0.42f);
-        colors->setPosition({170.f, 120.f});
-        m_mainLayer->addChild(colors);
-
-        auto stepsTitle = CCLabelBMFont::create(
-            "BUILDING STEPS",
+        auto difficultyText = CCLabelBMFont::create(
+            "CHANGE DIFFICULTY",
             "bigFont.fnt"
         );
 
-        stepsTitle->setScale(0.42f);
-        stepsTitle->setPosition({170.f, 85.f});
-        m_mainLayer->addChild(stepsTitle);
+        difficultyText->setScale(0.45f);
 
-        float y = 60.f;
+        auto difficultyButton = CCMenuItemLabel::create(
+            difficultyText,
+            this,
+            menu_selector(DecoAIPopup::onDifficulty)
+        );
 
-        for (size_t i = 0; i < m_tutorial.steps.size(); i++) {
-            std::string stepText =
-                std::to_string(i + 1) + ". " +
-                m_tutorial.steps[i];
+        auto difficultyMenu = CCMenu::create();
+        difficultyMenu->addChild(difficultyButton);
+        difficultyMenu->setPosition({170.f, 72.f});
+        m_mainLayer->addChild(difficultyMenu);
 
-            auto step = CCLabelBMFont::create(
-                stepText.c_str(),
-                "chatFont.fnt"
-            );
+        auto generateText = CCLabelBMFont::create(
+            "GENERATE TUTORIAL",
+            "bigFont.fnt"
+        );
 
-            step->setScale(0.32f);
-            step->setAnchorPoint({0.f, 0.5f});
-            step->setPosition({20.f, y});
-            m_mainLayer->addChild(step);
+        generateText->setScale(0.55f);
 
-            y -= 17.f;
+        auto generateButton = CCMenuItemLabel::create(
+            generateText,
+            this,
+            menu_selector(DecoAIPopup::onGenerate)
+        );
 
-            if (y < 10.f)
-                break;
-        }
+        auto generateMenu = CCMenu::create();
+        generateMenu->addChild(generateButton);
+        generateMenu->setPosition({170.f, 32.f});
+        m_mainLayer->addChild(generateMenu);
+
+        auto footer = CCLabelBMFont::create(
+            "BUILD IT YOURSELF. LEARN AS YOU GO.",
+            "goldFont.fnt"
+        );
+
+        footer->setScale(0.32f);
+        footer->setPosition({170.f, 12.f});
+        m_mainLayer->addChild(footer);
 
         return true;
     }
 
 public:
-    static TutorialPopup* create(DecoAI::Tutorial tutorial) {
-        auto ret = new TutorialPopup();
+    static DecoAIPopup* create() {
+        auto ret = new DecoAIPopup();
 
-        if (ret->init(tutorial)) {
+        if (ret->init()) {
             ret->autorelease();
             return ret;
         }
