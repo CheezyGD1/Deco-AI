@@ -1,5 +1,5 @@
 {
-  "geode": "v5.0.0",
+  "geode": "v6.0.0",
   "gd": {
     "ios": "2.2091"
   },
@@ -7,5 +7,5 @@
   "name": "DECO AI",
   "version": "v1.0.0",
   "developer": "CheezyGD1",
-  "description": "A decoration planning assistant for Geometry Dash."
+  "description": "AI-powered Geometry Dash decoration tutorial assistant."
 }
