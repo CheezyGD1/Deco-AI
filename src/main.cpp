@@ -397,7 +397,11 @@ protected:
         m_mainLayer->addChild(subtitle);
 
         if (!m_selectionInfo.empty()) {
-            auto selected = CCLabelBMFont::create("EDITOR SELECTION READY", "chatFont.fnt");
+            const bool hasSelection = m_selectionInfo.find("No objects selected") == std::string::npos;
+            auto selected = CCLabelBMFont::create(
+                hasSelection ? "EDITOR SELECTION READY" : "NO OBJECTS SELECTED",
+                "chatFont.fnt"
+            );
             if (selected) {
                 selected->setScale(0.40f);
                 selected->setPosition({170.f, 235.f});
@@ -536,7 +540,9 @@ void openDecoAIFromEditor(EditorUI* editor) {
             auto object = static_cast<GameObject*>(selected->objectAtIndex(i));
             if (!object) continue;
             if (i) selectionInfo += ", ";
-            selectionInfo += "ID " + std::to_string(object->m_objectID);
+            selectionInfo += "ID " + std::to_string(object->m_objectID) +
+                " @ (" + std::to_string(static_cast<int>(object->getPositionX())) +
+                ", " + std::to_string(static_cast<int>(object->getPositionY())) + ")";
         }
         if (count > shown) selectionInfo += ", ...";
     }
