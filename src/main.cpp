@@ -1,8 +1,10 @@
 #include <Geode/Geode.hpp>
 #include <Geode/modify/MenuLayer.hpp>
+#include <Geode/modify/EditorUI.hpp>
 #include <Geode/ui/ScrollLayer.hpp>
 #include <Geode/ui/TextArea.hpp>
 #include <Geode/ui/TextInput.hpp>
+#include <alphalaneous.editortab_api/API.hpp>
 
 #include <algorithm>
 #include <cctype>
@@ -14,17 +16,21 @@ using namespace geode::prelude;
 namespace DecoAI {
     constexpr size_t MAX_PROMPT_LENGTH = 100;
 
-    enum class Difficulty {
-        Beginner = 0,
-        Intermediate = 1,
-        Advanced = 2
+    enum class Difficulty { Beginner = 0, Intermediate = 1, Advanced = 2 };
+
+    struct Step {
+        std::string title;
+        std::string object;
+        std::string color;
+        std::string placement;
+        std::string instruction;
+        ccColor4B swatch;
     };
 
     struct Tutorial {
-        std::vector<std::string> objects;
-        std::vector<std::string> colors;
-        std::vector<std::string> layers;
-        std::vector<std::string> steps;
+        std::string theme;
+        std::vector<std::string> palette;
+        std::vector<Step> steps;
     };
 
     static std::string lower(std::string value) {
@@ -42,129 +48,234 @@ namespace DecoAI {
         return value;
     }
 
-    // This is a deterministic, offline rule-based guide generator. It does not
-    // contact a server or use a machine-learning model.
     static Tutorial generate(const std::string& prompt, Difficulty difficulty) {
         const auto p = lower(prompt);
-        const bool tech = p.find("tech") != std::string::npos ||
-                          p.find("cyber") != std::string::npos ||
-                          p.find("neon") != std::string::npos;
-        const bool nature = p.find("forest") != std::string::npos ||
-                            p.find("nature") != std::string::npos ||
-                            p.find("plant") != std::string::npos;
-        const bool fire = p.find("fire") != std::string::npos ||
-                          p.find("lava") != std::string::npos;
+        const bool tech = p.find("tech") != std::string::npos || p.find("cyber") != std::string::npos || p.find("neon") != std::string::npos;
+        const bool nature = p.find("forest") != std::string::npos || p.find("nature") != std::string::npos || p.find("plant") != std::string::npos;
+        const bool fire = p.find("fire") != std::string::npos || p.find("lava") != std::string::npos;
         const bool purple = p.find("purple") != std::string::npos;
-        const bool glow = p.find("glow") != std::string::npos ||
-                          p.find("neon") != std::string::npos;
+        const bool glow = p.find("glow") != std::string::npos || tech;
 
         Tutorial t;
+        std::string mainColor;
+        std::string accentColor;
+        std::string highlightColor;
+        ccColor4B mainSwatch;
+        ccColor4B accentSwatch;
+        ccColor4B highlightSwatch;
 
         if (tech) {
-            t.objects = {"Block structures", "Thin outline details", "Glow decorations", "Small panel and line details"};
-            t.colors = {"#100D20 - deep background", "#5725A8 - main purple", "#A45CFF - neon accent", "#E5D5FF - highlights"};
-            t.layers = {"Background: dark geometric silhouettes", "Glow: soft light behind structures", "Structure: layered blocks and outlines", "Details: panels, lines and small accents"};
+            t.theme = "NEON CITY";
+            t.palette = {"#100D20 - deep background", "#5725A8 - main purple", "#A45CFF - neon accent", "#E5D5FF - highlights"};
+            mainColor = "#5725A8"; accentColor = "#A45CFF"; highlightColor = "#E5D5FF";
+            mainSwatch = {87, 37, 168, 255}; accentSwatch = {164, 92, 255, 255}; highlightSwatch = {229, 213, 255, 255};
         } else if (nature) {
-            t.objects = {"Natural block shapes", "Leaf-like decorations", "Rock details", "Soft light decorations"};
-            t.colors = {"#10251C - deep green", "#286B45 - forest green", "#79B77B - light green", "#D2E8B5 - highlights"};
-            t.layers = {"Background: distant tree silhouettes", "Middle: trunks and large plants", "Foreground: rocks and leaves", "Details: small foliage and lighting"};
+            t.theme = "FOREST";
+            t.palette = {"#10251C - deep green", "#286B45 - forest green", "#79B77B - light green", "#D2E8B5 - highlights"};
+            mainColor = "#286B45"; accentColor = "#79B77B"; highlightColor = "#D2E8B5";
+            mainSwatch = {40, 107, 69, 255}; accentSwatch = {121, 183, 123, 255}; highlightSwatch = {210, 232, 181, 255};
         } else if (fire) {
-            t.objects = {"Rock-like blocks", "Flame decorations", "Glow decorations", "Small spark details"};
-            t.colors = {"#240D0B - dark red", "#9C2515 - deep orange", "#FF6A20 - bright orange", "#FFD36A - hot highlights"};
-            t.layers = {"Background: dark warm atmosphere", "Glow: orange light behind structures", "Structure: rocky shapes and outlines", "Details: flames and sparks"};
+            t.theme = "LAVA";
+            t.palette = {"#240D0B - dark red", "#9C2515 - deep orange", "#FF6A20 - bright orange", "#FFD36A - hot highlights"};
+            mainColor = "#9C2515"; accentColor = "#FF6A20"; highlightColor = "#FFD36A";
+            mainSwatch = {156, 37, 21, 255}; accentSwatch = {255, 106, 32, 255}; highlightSwatch = {255, 211, 106, 255};
+        } else if (purple) {
+            t.theme = "PURPLE";
+            t.palette = {"#160D29 - dark purple", "#51258A - main purple", "#A45CFF - bright purple", "#E8D7FF - highlights"};
+            mainColor = "#51258A"; accentColor = "#A45CFF"; highlightColor = "#E8D7FF";
+            mainSwatch = {81, 37, 138, 255}; accentSwatch = {164, 92, 255, 255}; highlightSwatch = {232, 215, 255, 255};
         } else {
-            t.objects = {"Basic blocks", "Outline objects", "Glow decorations", "Small decorative details"};
-            t.colors = purple
-                ? std::vector<std::string>{"#160D29 - dark purple", "#51258A - main purple", "#A45CFF - bright purple", "#E8D7FF - highlights"}
-                : std::vector<std::string>{"#171727 - dark base", "#394A75 - secondary", "#779BCE - highlights", "#FFFFFF - details"};
-            t.layers = {"Background: dark shapes behind the design", "Glow: lighting behind the main structure", "Structure: main blocks and outlines", "Details: small decorations and highlights"};
+            t.theme = "CLASSIC CONTRAST";
+            t.palette = {"#171727 - dark base", "#394A75 - secondary", "#779BCE - highlights", "#FFFFFF - details"};
+            mainColor = "#394A75"; accentColor = "#779BCE"; highlightColor = "#FFFFFF";
+            mainSwatch = {57, 74, 117, 255}; accentSwatch = {119, 155, 206, 255}; highlightSwatch = {255, 255, 255, 255};
         }
 
-        if (difficulty == Difficulty::Beginner) {
-            t.steps = {
-                "Choose a small section of your level and plan one clear focal shape.",
-                "Build the main silhouette with simple blocks; keep the outline readable.",
-                "Add a darker backing layer behind the silhouette.",
-                "Place a few decorations inside the shape, leaving some empty space.",
-                "Add a restrained glow behind the focal shape, not over every object.",
-                "Use the palette consistently and test the section while playing."
-            };
-        } else if (difficulty == Difficulty::Intermediate) {
-            t.steps = {
-                "Sketch the composition with a foreground, structure and background.",
-                "Build the largest background shapes first, using darker colors.",
-                "Construct the main structure with varied block sizes and clean outlines.",
-                "Add inner panels, patterns or foliage that match your theme.",
-                "Place glow behind important edges and separate it from the structure.",
-                "Use the brightest palette color only on focal details.",
-                "Check readability at normal gameplay speed and remove clutter."
-            };
-        } else {
-            t.steps = {
-                "Plan a focal point, secondary shapes and a clear visual path through the section.",
-                "Create depth with at least three distinct visual planes.",
-                "Build the silhouette, then add offset outlines and controlled interior patterns.",
-                "Use repeated motifs with deliberate size and spacing variation.",
-                "Add lighting behind selected forms and preserve dark contrast areas.",
-                "Introduce small accents only where they improve rhythm or guide the eye.",
-                "Review at gameplay speed, adjust contrast, and remove details that compete with the focal point."
-            };
-        }
+        t.steps.push_back({
+            "1. Build the main shape", "Basic block (Geometry Dash object ID 1)", mainColor,
+            "Place blocks to form the main silhouette; keep the shape readable.",
+            "Use the basic block for the large structure. Leave gaps for details instead of filling every space.",
+            mainSwatch
+        });
+        t.steps.push_back({
+            "2. Add the backing layer", "Basic block (object ID 1), darker tint", t.palette.front(),
+            "Place behind the main shape and offset it slightly.",
+            "Duplicate the silhouette with a darker color behind it to create depth. Keep this layer visually quiet.",
+            {30, 24, 45, 255}
+        });
+        t.steps.push_back({
+            "3. Add theme decorations", "Decoration sprite: d_spikes_01_001.png", accentColor,
+            "Place around the outside edges and near corners of the structure.",
+            "Use a small number of matching decoration pieces. Rotate or space them to follow the shape.",
+            accentSwatch
+        });
+        t.steps.push_back({
+            "4. Add the highlight", "Small block detail (object ID 1)", highlightColor,
+            "Place on selected corners and edges facing the focal point.",
+            "Use the brightest palette color on only a few small details so the important parts stand out.",
+            highlightSwatch
+        });
 
         if (glow) {
-            t.steps.push_back("Keep the brightest glow near the focal point and fade it outward.");
+            t.steps.push_back({
+                "5. Add controlled lighting", "Glow decoration from the Decoration tab", accentColor,
+                "Place behind the structure; keep the glow centered on the focal area.",
+                "Put glow behind the blocks, not over the whole design. Reduce its strength if it hides the outline.",
+                accentSwatch
+            });
+        } else {
+            t.steps.push_back({
+                "5. Add depth details", "Small block details (object ID 1)", accentColor,
+                "Place inside the structure with consistent spacing.",
+                "Repeat a simple detail pattern. Vary its size or spacing slightly, but keep the rhythm consistent.",
+                accentSwatch
+            });
+        }
+
+        if (difficulty == Difficulty::Intermediate || difficulty == Difficulty::Advanced) {
+            t.steps.push_back({
+                "6. Add a second detail pass", "Decoration sprite: d_spikes_01_001.png", highlightColor,
+                "Place beside the first decoration layer, not directly on top of it.",
+                "Add a few secondary details to connect empty areas. Avoid covering the main silhouette.",
+                highlightSwatch
+            });
+        }
+        if (difficulty == Difficulty::Advanced) {
+            t.steps.push_back({
+                "7. Final contrast pass", "Basic block and decoration details", mainColor,
+                "Check the whole section at normal gameplay zoom.",
+                "Remove details that compete with the focal point. Keep a clear dark-to-bright visual path.",
+                mainSwatch
+            });
         }
 
         return t;
-    }
-
-    static std::string format(const Tutorial& t) {
-        std::string out = "RECOMMENDED OBJECTS\n";
-        for (const auto& item : t.objects) out += "- " + item + "\n";
-
-        out += "\nCOLOR PALETTE\n";
-        for (const auto& item : t.colors) out += "- " + item + "\n";
-
-        out += "\nDECORATION LAYERS\n";
-        for (const auto& item : t.layers) out += "- " + item + "\n";
-
-        out += "\nBUILDING STEPS\n";
-        for (size_t i = 0; i < t.steps.size(); ++i) {
-            out += std::to_string(i + 1) + ". " + t.steps[i] + "\n";
-        }
-
-        out += "\nOffline guide: suggestions are generated from built-in theme rules.";
-        return out;
     }
 }
 
 class DecoAITutorialPopup : public geode::Popup {
 protected:
-    bool init(std::string content) {
-        if (!Popup::init(340.f, 280.f)) return false;
-        this->setTitle("DECO AI Tutorial");
+    bool init(const DecoAI::Tutorial& tutorial, const std::string& selectionInfo) {
+        if (!Popup::init(340.f, 290.f)) return false;
+        setTitle("DECO AI - BUILD GUIDE");
 
-        auto scroll = ScrollLayer::create({300.f, 205.f});
+        auto heading = CCLabelBMFont::create(tutorial.theme.c_str(), "bigFont.fnt");
+        if (heading) {
+            heading->setScale(0.48f);
+            heading->setPosition({170.f, 244.f});
+            m_mainLayer->addChild(heading);
+        }
+
+        auto note = CCLabelBMFont::create("VISUAL STEPS - NO AUTO EDITING", "chatFont.fnt");
+        if (note) {
+            note->setScale(0.42f);
+            note->setPosition({170.f, 224.f});
+            note->setColor({190, 170, 255});
+            m_mainLayer->addChild(note);
+        }
+
+        auto scroll = ScrollLayer::create({300.f, 188.f});
         if (!scroll) return false;
-        scroll->setPosition({170.f, 132.f});
+        scroll->setPosition({170.f, 122.f});
         m_mainLayer->addChild(scroll);
 
-        auto area = SimpleTextArea::create(content, "chatFont.fnt", 0.48f, 280.f);
-        if (!area) return false;
-
-        const float contentHeight = std::max(205.f, area->getContentSize().height + 24.f);
+        const float cardHeight = 112.f;
+        const float gap = 7.f;
+        const float contentHeight = 16.f + tutorial.steps.size() * (cardHeight + gap) + 24.f;
         scroll->m_contentLayer->setContentSize({300.f, contentHeight});
-        area->setAnchorPoint({0.5f, 1.f});
-        area->setPosition({150.f, contentHeight - 12.f});
-        scroll->m_contentLayer->addChild(area);
+
+        float y = contentHeight - cardHeight - 8.f;
+        for (size_t i = 0; i < tutorial.steps.size(); ++i) {
+            const auto& step = tutorial.steps[i];
+            auto card = CCLayerColor::create({23, 21, 38, 255}, 286.f, cardHeight);
+            if (!card) continue;
+            card->setAnchorPoint({0.f, 0.f});
+            card->setPosition({7.f, y});
+            scroll->m_contentLayer->addChild(card);
+
+            auto preview = CCLayerColor::create({12, 11, 24, 255}, 76.f, 82.f);
+            if (preview) {
+                preview->setAnchorPoint({0.f, 0.f});
+                preview->setPosition({8.f, 15.f});
+                card->addChild(preview);
+
+                auto back = CCLayerColor::create({42, 35, 65, 255}, 52.f, 46.f);
+                if (back) {
+                    back->setAnchorPoint({0.f, 0.f});
+                    back->setPosition({12.f, 18.f});
+                    preview->addChild(back);
+                }
+
+                auto outline = CCLayerColor::create(step.swatch, 31.f, 31.f);
+                if (outline) {
+                    outline->setAnchorPoint({0.f, 0.f});
+                    outline->setPosition({21.f, 26.f});
+                    preview->addChild(outline);
+                }
+
+                auto block = CCLayerColor::create({20, 17, 32, 255}, 23.f, 23.f);
+                if (block) {
+                    block->setAnchorPoint({0.f, 0.f});
+                    block->setPosition({25.f, 30.f});
+                    preview->addChild(block);
+                }
+
+                auto marker = CCLayerColor::create({255, 255, 255, 255}, 8.f, 8.f);
+                if (marker) {
+                    marker->setAnchorPoint({0.f, 0.f});
+                    marker->setPosition({55.f, 58.f});
+                    preview->addChild(marker);
+                }
+            }
+
+            auto title = CCLabelBMFont::create(step.title.c_str(), "bigFont.fnt");
+            if (title) {
+                title->setScale(0.36f);
+                title->setAnchorPoint({0.f, 0.5f});
+                title->setPosition({92.f, 94.f});
+                card->addChild(title);
+            }
+
+            const std::string details = "Object: " + step.object +
+                "\nColor: " + step.color +
+                "\nPlace: " + step.placement +
+                "\n" + step.instruction;
+            auto body = SimpleTextArea::create(details, "chatFont.fnt", 0.40f, 182.f);
+            if (body) {
+                body->setAnchorPoint({0.f, 1.f});
+                body->setPosition({92.f, 82.f});
+                card->addChild(body);
+            }
+
+            y -= cardHeight + gap;
+        }
+
+        const std::string paletteText = "PALETTE\n";
+        auto palette = CCLabelBMFont::create(paletteText.c_str(), "chatFont.fnt");
+        if (palette) {
+            palette->setScale(0.42f);
+            palette->setAnchorPoint({0.f, 0.f});
+            palette->setPosition({12.f, 5.f});
+            m_mainLayer->addChild(palette);
+        }
+
+        if (!selectionInfo.empty()) {
+            auto selection = CCLabelBMFont::create("EDITOR SELECTION INCLUDED", "chatFont.fnt");
+            if (selection) {
+                selection->setScale(0.38f);
+                selection->setPosition({170.f, 19.f});
+                selection->setColor({180, 160, 255});
+                m_mainLayer->addChild(selection);
+            }
+        }
 
         return true;
     }
 
 public:
-    static DecoAITutorialPopup* create(std::string content) {
+    static DecoAITutorialPopup* create(const DecoAI::Tutorial& tutorial, const std::string& selectionInfo) {
         auto ret = new DecoAITutorialPopup();
-        if (ret && ret->init(std::move(content))) {
+        if (ret && ret->init(tutorial, selectionInfo)) {
             ret->autorelease();
             return ret;
         }
@@ -177,27 +288,55 @@ class DecoAIPopup : public geode::Popup {
 protected:
     TextInput* m_prompt = nullptr;
     CCLabelBMFont* m_difficultyLabel = nullptr;
+    CCSprite* m_difficultySprite = nullptr;
+    CCLabelBMFont* m_templateLabel = nullptr;
+    std::string m_templatePrompt;
+    std::string m_selectionInfo;
     int m_difficulty = 0;
 
     const char* difficultyName() const {
-        if (m_difficulty == 1) return "Intermediate";
-        if (m_difficulty == 2) return "Advanced";
-        return "Beginner";
+        if (m_difficulty == 1) return "HARD";
+        if (m_difficulty == 2) return "INSANE";
+        return "EASY";
+    }
+
+    const char* difficultyFrame() const {
+        if (m_difficulty == 1) return "diffIcon_03_btn_001.png";
+        if (m_difficulty == 2) return "diffIcon_05_btn_001.png";
+        return "diffIcon_01_btn_001.png";
+    }
+
+    void updateDifficultyFace() {
+        if (m_difficultySprite) {
+            auto frame = CCSpriteFrameCache::sharedSpriteFrameCache()->spriteFrameByName(difficultyFrame());
+            if (frame) m_difficultySprite->setDisplayFrame(frame);
+        }
+        if (m_difficultyLabel) m_difficultyLabel->setString(difficultyName());
     }
 
     void onDifficulty(CCObject*) {
-        if (!m_difficultyLabel) return;
         m_difficulty = (m_difficulty + 1) % 3;
-        const auto label = std::string("Difficulty: ") + difficultyName();
-        m_difficultyLabel->setString(label.c_str());
+        updateDifficultyFace();
     }
+
+    void setTemplate(const std::string& prompt, const char* label) {
+        m_templatePrompt = prompt;
+        if (m_templateLabel) {
+            const auto text = std::string("TEMPLATE: ") + label;
+            m_templateLabel->setString(text.c_str());
+        }
+    }
+
+    void onNeonTemplate(CCObject*) { setTemplate("purple neon cyber city", "NEON CITY"); }
+    void onForestTemplate(CCObject*) { setTemplate("forest nature scene", "FOREST"); }
+    void onLavaTemplate(CCObject*) { setTemplate("orange lava fire scene", "LAVA"); }
 
     void onGenerate(CCObject*) {
         if (!m_prompt) return;
-
-        const std::string prompt = DecoAI::trim(m_prompt->getString());
+        std::string prompt = DecoAI::trim(m_prompt->getString());
+        if (prompt.empty()) prompt = m_templatePrompt;
         if (prompt.empty()) {
-            FLAlertLayer::create("DECO AI", "Enter a decoration idea first.", "OK")->show();
+            FLAlertLayer::create("DECO AI", "Describe an idea or choose a built-in template first.", "OK")->show();
             return;
         }
         if (prompt.size() > DecoAI::MAX_PROMPT_LENGTH) {
@@ -205,58 +344,109 @@ protected:
             return;
         }
 
-        const auto tutorial = DecoAI::generate(
-            prompt, static_cast<DecoAI::Difficulty>(m_difficulty)
-        );
-        auto result = DecoAITutorialPopup::create(DecoAI::format(tutorial));
+        const auto tutorial = DecoAI::generate(prompt, static_cast<DecoAI::Difficulty>(m_difficulty));
+        auto result = DecoAITutorialPopup::create(tutorial, m_selectionInfo);
         if (result) result->show();
-        else FLAlertLayer::create("DECO AI", "The tutorial window could not be created.", "OK")->show();
+        else FLAlertLayer::create("DECO AI", "The guide window could not be created.", "OK")->show();
     }
 
-    bool init() {
-        if (!Popup::init(340.f, 260.f)) return false;
-        this->setTitle("DECO AI");
+    bool init(const std::string& selectionInfo) {
+        if (!Popup::init(340.f, 300.f)) return false;
+        setTitle("DECO AI");
 
-        auto subtitle = CCLabelBMFont::create("OFFLINE DECORATION TUTOR", "bigFont.fnt");
+        m_selectionInfo = selectionInfo;
+
+        auto subtitle = CCLabelBMFont::create("OFFLINE DECORATION GUIDE", "bigFont.fnt");
         if (!subtitle) return false;
-        subtitle->setScale(0.38f);
-        subtitle->setPosition({170.f, 205.f});
+        subtitle->setScale(0.40f);
+        subtitle->setPosition({170.f, 255.f});
         m_mainLayer->addChild(subtitle);
+
+        if (!m_selectionInfo.empty()) {
+            auto selected = CCLabelBMFont::create("EDITOR SELECTION READY", "chatFont.fnt");
+            if (selected) {
+                selected->setScale(0.40f);
+                selected->setPosition({170.f, 235.f});
+                selected->setColor({180, 160, 255});
+                m_mainLayer->addChild(selected);
+            }
+        }
 
         auto promptLabel = CCLabelBMFont::create("DESCRIBE YOUR DECORATION", "bigFont.fnt");
         if (!promptLabel) return false;
-        promptLabel->setScale(0.42f);
-        promptLabel->setPosition({170.f, 170.f});
+        promptLabel->setScale(0.40f);
+        promptLabel->setPosition({170.f, 210.f});
         m_mainLayer->addChild(promptLabel);
 
         m_prompt = TextInput::create(290.f, "Example: purple futuristic city...", "chatFont.fnt");
         if (!m_prompt) return false;
         m_prompt->setMaxCharCount(DecoAI::MAX_PROMPT_LENGTH);
-        m_prompt->setPosition({170.f, 130.f});
+        m_prompt->setPosition({170.f, 180.f});
         m_mainLayer->addChild(m_prompt);
 
-        m_difficultyLabel = CCLabelBMFont::create("Difficulty: Beginner", "bigFont.fnt");
-        if (!m_difficultyLabel) return false;
-        m_difficultyLabel->setScale(0.48f);
-        m_difficultyLabel->setPosition({170.f, 92.f});
-        m_mainLayer->addChild(m_difficultyLabel);
+        m_templateLabel = CCLabelBMFont::create("CHOOSE A VISUAL TEMPLATE", "chatFont.fnt");
+        if (m_templateLabel) {
+            m_templateLabel->setScale(0.42f);
+            m_templateLabel->setPosition({170.f, 148.f});
+            m_mainLayer->addChild(m_templateLabel);
+        }
 
-        auto difficultyLabel = CCLabelBMFont::create("CHANGE DIFFICULTY", "bigFont.fnt");
-        if (!difficultyLabel) return false;
-        difficultyLabel->setScale(0.43f);
-        auto difficultyButton = CCMenuItemSpriteExtra::create(
-            difficultyLabel, this, menu_selector(DecoAIPopup::onDifficulty)
-        );
-        if (!difficultyButton) return false;
+        const ccColor4B templateColors[3] = {
+            {111, 52, 190, 255}, {53, 128, 76, 255}, {205, 70, 25, 255}
+        };
+        const char* templateNames[3] = {"NEON", "FOREST", "LAVA"};
+        for (int i = 0; i < 3; ++i) {
+            auto preview = CCLayerColor::create(templateColors[i], 34.f, 24.f);
+            if (preview) {
+                preview->setPosition({63.f + i * 107.f, 112.f});
+                m_mainLayer->addChild(preview);
+                auto inner = CCLayerColor::create({20, 17, 32, 255}, 18.f, 12.f);
+                if (inner) {
+                    inner->setPosition({8.f, 6.f});
+                    preview->addChild(inner);
+                }
+            }
+        }
+
+        auto templateMenu = CCMenu::create();
+        if (!templateMenu) return false;
+        auto neonLabel = CCLabelBMFont::create(templateNames[0], "bigFont.fnt");
+        auto forestLabel = CCLabelBMFont::create(templateNames[1], "bigFont.fnt");
+        auto lavaLabel = CCLabelBMFont::create(templateNames[2], "bigFont.fnt");
+        if (!neonLabel || !forestLabel || !lavaLabel) return false;
+        neonLabel->setScale(0.42f); forestLabel->setScale(0.42f); lavaLabel->setScale(0.42f);
+        auto neon = CCMenuItemSpriteExtra::create(neonLabel, this, menu_selector(DecoAIPopup::onNeonTemplate));
+        auto forest = CCMenuItemSpriteExtra::create(forestLabel, this, menu_selector(DecoAIPopup::onForestTemplate));
+        auto lava = CCMenuItemSpriteExtra::create(lavaLabel, this, menu_selector(DecoAIPopup::onLavaTemplate));
+        if (!neon || !forest || !lava) return false;
+        neon->setPosition({-107.f, 0.f}); forest->setPosition({0.f, 0.f}); lava->setPosition({107.f, 0.f});
+        templateMenu->addChild(neon); templateMenu->addChild(forest); templateMenu->addChild(lava);
+        templateMenu->setPosition({170.f, 96.f});
+        m_mainLayer->addChild(templateMenu);
+
         auto difficultyMenu = CCMenu::create();
         if (!difficultyMenu) return false;
+        m_difficultySprite = CCSprite::createWithSpriteFrameName(difficultyFrame());
+        if (!m_difficultySprite) m_difficultySprite = CCSprite::createWithSpriteFrameName("difficulty_01_btn_001.png");
+        if (!m_difficultySprite) return false;
+        m_difficultySprite->setScale(0.78f);
+        auto difficultyButton = CCMenuItemSpriteExtra::create(
+            m_difficultySprite, this, menu_selector(DecoAIPopup::onDifficulty)
+        );
+        if (!difficultyButton) return false;
         difficultyMenu->addChild(difficultyButton);
         difficultyMenu->setPosition({170.f, 58.f});
         m_mainLayer->addChild(difficultyMenu);
 
-        auto generateLabel = CCLabelBMFont::create("GENERATE TUTORIAL", "bigFont.fnt");
+        m_difficultyLabel = CCLabelBMFont::create("EASY", "bigFont.fnt");
+        if (!m_difficultyLabel) return false;
+        m_difficultyLabel->setScale(0.38f);
+        m_difficultyLabel->setPosition({170.f, 34.f});
+        m_mainLayer->addChild(m_difficultyLabel);
+
+        auto generateLabel = CCLabelBMFont::create("GENERATE VISUAL GUIDE", "bigFont.fnt");
         if (!generateLabel) return false;
-        generateLabel->setScale(0.52f);
+        generateLabel->setScale(0.48f);
         auto generateButton = CCMenuItemSpriteExtra::create(
             generateLabel, this, menu_selector(DecoAIPopup::onGenerate)
         );
@@ -264,16 +454,16 @@ protected:
         auto generateMenu = CCMenu::create();
         if (!generateMenu) return false;
         generateMenu->addChild(generateButton);
-        generateMenu->setPosition({170.f, 23.f});
+        generateMenu->setPosition({170.f, 10.f});
         m_mainLayer->addChild(generateMenu);
 
         return true;
     }
 
 public:
-    static DecoAIPopup* create() {
+    static DecoAIPopup* create(const std::string& selectionInfo = "") {
         auto ret = new DecoAIPopup();
-        if (ret && ret->init()) {
+        if (ret && ret->init(selectionInfo)) {
             ret->autorelease();
             return ret;
         }
@@ -288,10 +478,33 @@ void openDecoAI() {
     else FLAlertLayer::create("DECO AI", "The DECO AI window could not be opened.", "OK")->show();
 }
 
+void openDecoAIFromEditor(EditorUI* editor) {
+    std::string selectionInfo;
+    auto selected = editor ? editor->getSelectedObjects() : nullptr;
+    const unsigned int count = selected ? selected->count() : 0;
+
+    if (count == 0) {
+        selectionInfo = "No objects selected yet. Select objects in the editor, then press USE SELECTION.";
+    } else {
+        selectionInfo = std::to_string(count) + " selected object(s): ";
+        const unsigned int shown = std::min(count, 12u);
+        for (unsigned int i = 0; i < shown; ++i) {
+            auto object = static_cast<GameObject*>(selected->objectAtIndex(i));
+            if (!object) continue;
+            if (i) selectionInfo += ", ";
+            selectionInfo += "ID " + std::to_string(object->m_objectID);
+        }
+        if (count > shown) selectionInfo += ", ...";
+    }
+
+    auto popup = DecoAIPopup::create(selectionInfo);
+    if (popup) popup->show();
+    else FLAlertLayer::create("DECO AI", "The selection guide could not be opened.", "OK")->show();
+}
+
 class $modify(DecoAIMenuLayer, MenuLayer) {
     bool init() {
         if (!MenuLayer::init()) return false;
-
         auto menu = this->getChildByID("bottom-menu");
         if (menu) {
             auto sprite = CCSprite::createWithSpriteFrameName("GJ_likeBtn_001.png");
@@ -308,10 +521,87 @@ class $modify(DecoAIMenuLayer, MenuLayer) {
         }
         return true;
     }
+    void onOpenDecoAI(CCObject*) { openDecoAI(); }
+};
 
-    void onOpenDecoAI(CCObject*) {
-        auto popup = DecoAIPopup::create();
-        if (popup) popup->show();
-        else FLAlertLayer::create("DECO AI", "The DECO AI window could not be opened.", "OK")->show();
+class $modify(DecoAIEditorUI, EditorUI) {
+    static void onModify(auto& self) {
+        // Run after Editor Tab API has initialized its Build mode and vanilla tabs.
+        (void) self.setHookPriorityPost("EditorUI::init", Priority::LatePost);
+    }
+
+    bool init(LevelEditorLayer* layer) {
+        if (!EditorUI::init(layer)) return false;
+
+        auto buildMode = alpha::editor_tabs::getMode(alpha::editor_tabs::Build);
+        if (!buildMode) {
+            log::warn("DECO AI: Editor Tab API Build mode was unavailable after editor initialization");
+            return true;
+        }
+
+        if (buildMode->getTab("cheez.gd.decoai/editor-tab")) return true;
+
+        auto tab = alpha::editor_tabs::EditorTab::create();
+        if (!tab) {
+            log::warn("DECO AI: could not create editor tab");
+            return true;
+        }
+        tab->setItemless(true);
+
+        auto title = CCLabelBMFont::create("DECO AI", "bigFont.fnt");
+        if (title) {
+            title->setScale(0.42f);
+            title->setPosition({90.f, 104.f});
+            tab->addChild(title);
+        }
+
+        auto selectLabel = CCLabelBMFont::create("SELECT OBJECTS", "bigFont.fnt");
+        if (selectLabel) {
+            selectLabel->setScale(0.43f);
+            auto selectButton = CCMenuItemSpriteExtra::create(
+                selectLabel, this, menu_selector(DecoAIEditorUI::onSelectObjects)
+            );
+            if (selectButton) {
+                auto menu = CCMenu::create();
+                if (menu) {
+                    menu->addChild(selectButton);
+                    menu->setPosition({90.f, 66.f});
+                    tab->addChild(menu);
+                }
+            }
+        }
+
+        auto useLabel = CCLabelBMFont::create("USE SELECTION", "bigFont.fnt");
+        if (useLabel) {
+            useLabel->setScale(0.43f);
+            auto useButton = CCMenuItemSpriteExtra::create(
+                useLabel, this, menu_selector(DecoAIEditorUI::onUseSelection)
+            );
+            if (useButton) {
+                auto menu = CCMenu::create();
+                if (menu) {
+                    menu->addChild(useButton);
+                    menu->setPosition({90.f, 30.f});
+                    tab->addChild(menu);
+                }
+            }
+        }
+
+        auto icon = CCLabelBMFont::create("AI", "bigFont.fnt");
+        if (!icon) return true;
+        buildMode->createTab("cheez.gd.decoai/editor-tab", tab, icon, 14);
+        return true;
+    }
+
+    void onSelectObjects(CCObject*) {
+        FLAlertLayer::create(
+            "DECO AI - SELECT",
+            "Tap objects or drag-select a section using Geometry Dash's normal editor selection. Then return to this tab and press USE SELECTION.",
+            "OK"
+        )->show();
+    }
+
+    void onUseSelection(CCObject*) {
+        openDecoAIFromEditor(this);
     }
 };
