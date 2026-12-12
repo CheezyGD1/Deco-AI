@@ -2,131 +2,119 @@
 #pragma once
 
 #include <Geode/Geode.hpp>
-#include <Geode/ui/TextInput.hpp>
-
-#include "TutorialGenerator.hpp"
-#include "TutorialPopup.hpp"
+#include "DECOAI.hpp"
 
 using namespace geode::prelude;
 
-class DecoAIPopup : public geode::Popup<> {
+class TutorialPopup : public geode::Popup<> {
 protected:
-    TextInput* m_promptInput = nullptr;
-    CCLabelBMFont* m_difficultyLabel = nullptr;
-    int m_difficulty = 0;
+    DecoAI::Tutorial m_tutorial;
 
-    void onDifficulty(CCObject*) {
-        m_difficulty = (m_difficulty + 1) % 3;
+    bool init(DecoAI::Tutorial tutorial) {
+        m_tutorial = tutorial;
 
-        const char* names[] = {
-            "Beginner",
-            "Intermediate",
-            "Advanced"
-        };
-
-        m_difficultyLabel->setString(
-            (std::string("Difficulty: ") +
-             names[m_difficulty]).c_str()
-        );
-    }
-
-    void onGenerate(CCObject*) {
-        std::string prompt = m_promptInput->getString();
-
-        if (prompt.empty()) {
-            FLAlertLayer::create(
-                "DECO AI",
-                "Please describe a decoration first!",
-                "OK"
-            )->show();
-            return;
-        }
-
-        auto tutorial = DecoAI::generateTutorial(
-            prompt,
-            static_cast<DecoAI::Difficulty>(m_difficulty)
-        );
-
-        TutorialPopup::create(tutorial)->show();
-    }
-
-    bool init() {
-        if (!Popup::init(320.f, 280.f))
+        if (!Popup::init(340.f, 300.f))
             return false;
 
-        setTitle("DECO AI");
+        setTitle("Your Decoration Tutorial");
 
-        auto subtitle = CCLabelBMFont::create(
-            "What decoration do you want to build?",
+        auto title = CCLabelBMFont::create(
+            m_tutorial.title.c_str(),
             "bigFont.fnt"
         );
 
-        subtitle->setScale(0.42f);
-        subtitle->setPosition({160.f, 205.f});
-        m_mainLayer->addChild(subtitle);
+        title->setScale(0.38f);
+        title->setPosition({170.f, 255.f});
+        m_mainLayer->addChild(title);
 
-        m_promptInput = TextInput::create(
-            270.f,
-            "Describe your decoration...",
+        auto objectsTitle = CCLabelBMFont::create(
+            "RECOMMENDED OBJECTS",
+            "bigFont.fnt"
+        );
+
+        objectsTitle->setScale(0.42f);
+        objectsTitle->setPosition({170.f, 220.f});
+        m_mainLayer->addChild(objectsTitle);
+
+        std::string objectsText;
+
+        for (auto const& object : m_tutorial.objects) {
+            objectsText += "- " + object + "\n";
+        }
+
+        auto objects = CCLabelBMFont::create(
+            objectsText.c_str(),
             "chatFont.fnt"
         );
 
-        m_promptInput->setPosition({160.f, 165.f});
-        m_mainLayer->addChild(m_promptInput);
+        objects->setScale(0.38f);
+        objects->setPosition({170.f, 190.f});
+        m_mainLayer->addChild(objects);
 
-        m_difficultyLabel = CCLabelBMFont::create(
-            "Difficulty: Beginner",
+        auto colorsTitle = CCLabelBMFont::create(
+            "COLOR PALETTE",
             "bigFont.fnt"
         );
 
-        m_difficultyLabel->setScale(0.45f);
-        m_difficultyLabel->setPosition({160.f, 120.f});
-        m_mainLayer->addChild(m_difficultyLabel);
+        colorsTitle->setScale(0.42f);
+        colorsTitle->setPosition({170.f, 145.f});
+        m_mainLayer->addChild(colorsTitle);
 
-        auto difficultyLabel = CCLabelBMFont::create(
-            "CHANGE DIFFICULTY",
+        std::string colorsText;
+
+        for (auto const& color : m_tutorial.colors) {
+            colorsText += color + "   ";
+        }
+
+        auto colors = CCLabelBMFont::create(
+            colorsText.c_str(),
+            "chatFont.fnt"
+        );
+
+        colors->setScale(0.42f);
+        colors->setPosition({170.f, 120.f});
+        m_mainLayer->addChild(colors);
+
+        auto stepsTitle = CCLabelBMFont::create(
+            "BUILDING STEPS",
             "bigFont.fnt"
         );
 
-        difficultyLabel->setScale(0.45f);
+        stepsTitle->setScale(0.42f);
+        stepsTitle->setPosition({170.f, 85.f});
+        m_mainLayer->addChild(stepsTitle);
 
-        auto difficultyButton = CCMenuItemLabel::create(
-            difficultyLabel,
-            this,
-            menu_selector(DecoAIPopup::onDifficulty)
-        );
+        float y = 60.f;
 
-        auto difficultyMenu = CCMenu::create();
-        difficultyMenu->addChild(difficultyButton);
-        difficultyMenu->setPosition({160.f, 85.f});
-        m_mainLayer->addChild(difficultyMenu);
+        for (size_t i = 0; i < m_tutorial.steps.size(); i++) {
+            std::string stepText =
+                std::to_string(i + 1) + ". " +
+                m_tutorial.steps[i];
 
-        auto generateLabel = CCLabelBMFont::create(
-            "GENERATE TUTORIAL",
-            "bigFont.fnt"
-        );
+            auto step = CCLabelBMFont::create(
+                stepText.c_str(),
+                "chatFont.fnt"
+            );
 
-        generateLabel->setScale(0.55f);
+            step->setScale(0.32f);
+            step->setAnchorPoint({0.f, 0.5f});
+            step->setPosition({20.f, y});
+            m_mainLayer->addChild(step);
 
-        auto generateButton = CCMenuItemLabel::create(
-            generateLabel,
-            this,
-            menu_selector(DecoAIPopup::onGenerate)
-        );
+            y -= 17.f;
 
-        auto generateMenu = CCMenu::create();
-        generateMenu->addChild(generateButton);
-        generateMenu->setPosition({160.f, 40.f});
-        m_mainLayer->addChild(generateMenu);
+            if (y < 10.f)
+                break;
+        }
 
         return true;
     }
 
 public:
-    static DecoAIPopup* create() {
-        auto ret = new DecoAIPopup();
+    static TutorialPopup* create(DecoAI::Tutorial tutorial) {
+        auto ret = new TutorialPopup();
 
-        if (ret->init()) {
+        if (ret->init(tutorial)) {
             ret->autorelease();
             return ret;
         }
