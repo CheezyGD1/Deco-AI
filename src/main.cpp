@@ -1,5 +1,7 @@
 #include <Geode/Geode.hpp>
 #include <Geode/modify/MenuLayer.hpp>
+#include <Geode/ui/ScrollLayer.hpp>
+#include <Geode/ui/TextArea.hpp>
 #include <Geode/ui/TextInput.hpp>
 
 #include <algorithm>
@@ -10,6 +12,8 @@
 using namespace geode::prelude;
 
 namespace DecoAI {
+    constexpr size_t MAX_PROMPT_LENGTH = 100;
+
     enum class Difficulty {
         Beginner = 0,
         Intermediate = 1,
@@ -17,7 +21,6 @@ namespace DecoAI {
     };
 
     struct Tutorial {
-        std::string title;
         std::vector<std::string> objects;
         std::vector<std::string> colors;
         std::vector<std::string> layers;
@@ -30,6 +33,17 @@ namespace DecoAI {
         return value;
     }
 
+    static std::string trim(std::string value) {
+        const auto isSpace = [](unsigned char c) { return std::isspace(c) != 0; };
+        value.erase(value.begin(), std::find_if(value.begin(), value.end(),
+            [&](unsigned char c) { return !isSpace(c); }));
+        value.erase(std::find_if(value.rbegin(), value.rend(),
+            [&](unsigned char c) { return !isSpace(c); }).base(), value.end());
+        return value;
+    }
+
+    // This is a deterministic, offline rule-based guide generator. It does not
+    // contact a server or use a machine-learning model.
     static Tutorial generate(const std::string& prompt, Difficulty difficulty) {
         const auto p = lower(prompt);
         const bool tech = p.find("tech") != std::string::npos ||
@@ -45,26 +59,25 @@ namespace DecoAI {
                           p.find("neon") != std::string::npos;
 
         Tutorial t;
-        t.title = "Decoration guide: " + prompt;
 
         if (tech) {
             t.objects = {"Block structures", "Thin outline details", "Glow decorations", "Small panel and line details"};
             t.colors = {"#100D20 - deep background", "#5725A8 - main purple", "#A45CFF - neon accent", "#E5D5FF - highlights"};
-            t.layers = {"1. Background: dark geometric silhouettes", "2. Glow: soft light behind structures", "3. Structure: layered blocks and outlines", "4. Details: panels, lines and small accents"};
+            t.layers = {"Background: dark geometric silhouettes", "Glow: soft light behind structures", "Structure: layered blocks and outlines", "Details: panels, lines and small accents"};
         } else if (nature) {
             t.objects = {"Natural block shapes", "Leaf-like decorations", "Rock details", "Soft light decorations"};
             t.colors = {"#10251C - deep green", "#286B45 - forest green", "#79B77B - light green", "#D2E8B5 - highlights"};
-            t.layers = {"1. Background: distant tree silhouettes", "2. Middle: trunks and large plants", "3. Foreground: rocks and leaves", "4. Details: small foliage and lighting"};
+            t.layers = {"Background: distant tree silhouettes", "Middle: trunks and large plants", "Foreground: rocks and leaves", "Details: small foliage and lighting"};
         } else if (fire) {
             t.objects = {"Rock-like blocks", "Flame decorations", "Glow decorations", "Small spark details"};
             t.colors = {"#240D0B - dark red", "#9C2515 - deep orange", "#FF6A20 - bright orange", "#FFD36A - hot highlights"};
-            t.layers = {"1. Background: dark warm atmosphere", "2. Glow: orange light behind structures", "3. Structure: rocky shapes and outlines", "4. Details: flames and sparks"};
+            t.layers = {"Background: dark warm atmosphere", "Glow: orange light behind structures", "Structure: rocky shapes and outlines", "Details: flames and sparks"};
         } else {
             t.objects = {"Basic blocks", "Outline objects", "Glow decorations", "Small decorative details"};
             t.colors = purple
                 ? std::vector<std::string>{"#160D29 - dark purple", "#51258A - main purple", "#A45CFF - bright purple", "#E8D7FF - highlights"}
                 : std::vector<std::string>{"#171727 - dark base", "#394A75 - secondary", "#779BCE - highlights", "#FFFFFF - details"};
-            t.layers = {"1. Background: dark shapes behind the design", "2. Glow: lighting behind the main structure", "3. Structure: main blocks and outlines", "4. Details: small decorations and highlights"};
+            t.layers = {"Background: dark shapes behind the design", "Glow: lighting behind the main structure", "Structure: main blocks and outlines", "Details: small decorations and highlights"};
         }
 
         if (difficulty == Difficulty::Beginner) {
@@ -98,26 +111,67 @@ namespace DecoAI {
             };
         }
 
-        if (glow)
-            t.steps.push_back("Since you asked for glow, keep the brightest glow near the focal point and fade it outward.");
+        if (glow) {
+            t.steps.push_back("Keep the brightest glow near the focal point and fade it outward.");
+        }
 
         return t;
     }
 
     static std::string format(const Tutorial& t) {
-        std::string out = t.title + "\n\nRECOMMENDED OBJECTS\n";
+        std::string out = "RECOMMENDED OBJECTS\n";
         for (const auto& item : t.objects) out += "- " + item + "\n";
+
         out += "\nCOLOR PALETTE\n";
         for (const auto& item : t.colors) out += "- " + item + "\n";
+
         out += "\nDECORATION LAYERS\n";
         for (const auto& item : t.layers) out += "- " + item + "\n";
+
         out += "\nBUILDING STEPS\n";
-        for (size_t i = 0; i < t.steps.size(); ++i)
+        for (size_t i = 0; i < t.steps.size(); ++i) {
             out += std::to_string(i + 1) + ". " + t.steps[i] + "\n";
-        out += "\nOffline guide: this version uses built-in theme rules, not a connected online AI.";
+        }
+
+        out += "\nOffline guide: suggestions are generated from built-in theme rules.";
         return out;
     }
 }
+
+class DecoAITutorialPopup : public geode::Popup {
+protected:
+    bool init(std::string content) {
+        if (!Popup::init(340.f, 280.f)) return false;
+        this->setTitle("DECO AI Tutorial");
+
+        auto scroll = ScrollLayer::create({300.f, 205.f});
+        if (!scroll) return false;
+        scroll->setPosition({170.f, 132.f});
+        m_mainLayer->addChild(scroll);
+
+        auto area = SimpleTextArea::create(content, "chatFont.fnt", 0.48f, 280.f);
+        if (!area) return false;
+
+        const float contentHeight = std::max(205.f, area->getContentSize().height + 24.f);
+        scroll->m_contentLayer->setContentSize({300.f, contentHeight});
+        area->setAnchorPoint({0.5f, 1.f});
+        area->setPosition({150.f, contentHeight - 12.f});
+        scroll->m_contentLayer->addChild(area);
+
+        return true;
+    }
+
+public:
+    static DecoAITutorialPopup* create(std::string content) {
+        auto ret = new DecoAITutorialPopup();
+        if (ret && ret->init(std::move(content))) {
+            ret->autorelease();
+            return ret;
+        }
+        delete ret;
+        return nullptr;
+    }
+};
 
 class DecoAIPopup : public geode::Popup {
 protected:
@@ -132,6 +186,7 @@ protected:
     }
 
     void onDifficulty(CCObject*) {
+        if (!m_difficultyLabel) return;
         m_difficulty = (m_difficulty + 1) % 3;
         const auto label = std::string("Difficulty: ") + difficultyName();
         m_difficultyLabel->setString(label.c_str());
@@ -139,64 +194,75 @@ protected:
 
     void onGenerate(CCObject*) {
         if (!m_prompt) return;
-        const std::string prompt = m_prompt->getString();
+
+        const std::string prompt = DecoAI::trim(m_prompt->getString());
         if (prompt.empty()) {
             FLAlertLayer::create("DECO AI", "Enter a decoration idea first.", "OK")->show();
+            return;
+        }
+        if (prompt.size() > DecoAI::MAX_PROMPT_LENGTH) {
+            FLAlertLayer::create("DECO AI", "Please keep your idea under 100 characters.", "OK")->show();
             return;
         }
 
         const auto tutorial = DecoAI::generate(
             prompt, static_cast<DecoAI::Difficulty>(m_difficulty)
         );
-        const auto content = DecoAI::format(tutorial);
-        FLAlertLayer::create("DECO AI Tutorial", content.c_str(), "Close")->show();
+        auto result = DecoAITutorialPopup::create(DecoAI::format(tutorial));
+        if (result) result->show();
+        else FLAlertLayer::create("DECO AI", "The tutorial window could not be created.", "OK")->show();
     }
 
     bool init() {
-        if (!Popup::init(340.f, 260.f))
-            return false;
-
+        if (!Popup::init(340.f, 260.f)) return false;
         this->setTitle("DECO AI");
 
-        auto subtitle = CCLabelBMFont::create(
-            "YOUR GEOMETRY DASH DECORATION TUTOR", "bigFont.fnt"
-        );
-        subtitle->setScale(0.34f);
+        auto subtitle = CCLabelBMFont::create("OFFLINE DECORATION TUTOR", "bigFont.fnt");
+        if (!subtitle) return false;
+        subtitle->setScale(0.38f);
         subtitle->setPosition({170.f, 205.f});
         m_mainLayer->addChild(subtitle);
 
         auto promptLabel = CCLabelBMFont::create("DESCRIBE YOUR DECORATION", "bigFont.fnt");
+        if (!promptLabel) return false;
         promptLabel->setScale(0.42f);
         promptLabel->setPosition({170.f, 170.f});
         m_mainLayer->addChild(promptLabel);
 
-        m_prompt = TextInput::create(
-            290.f, "Example: purple futuristic city...", "chatFont.fnt"
-        );
+        m_prompt = TextInput::create(290.f, "Example: purple futuristic city...", "chatFont.fnt");
+        if (!m_prompt) return false;
+        m_prompt->setMaxCharCount(DecoAI::MAX_PROMPT_LENGTH);
         m_prompt->setPosition({170.f, 130.f});
         m_mainLayer->addChild(m_prompt);
 
         m_difficultyLabel = CCLabelBMFont::create("Difficulty: Beginner", "bigFont.fnt");
+        if (!m_difficultyLabel) return false;
         m_difficultyLabel->setScale(0.48f);
         m_difficultyLabel->setPosition({170.f, 92.f});
         m_mainLayer->addChild(m_difficultyLabel);
 
         auto difficultyLabel = CCLabelBMFont::create("CHANGE DIFFICULTY", "bigFont.fnt");
+        if (!difficultyLabel) return false;
         difficultyLabel->setScale(0.43f);
         auto difficultyButton = CCMenuItemSpriteExtra::create(
             difficultyLabel, this, menu_selector(DecoAIPopup::onDifficulty)
         );
+        if (!difficultyButton) return false;
         auto difficultyMenu = CCMenu::create();
+        if (!difficultyMenu) return false;
         difficultyMenu->addChild(difficultyButton);
         difficultyMenu->setPosition({170.f, 58.f});
         m_mainLayer->addChild(difficultyMenu);
 
         auto generateLabel = CCLabelBMFont::create("GENERATE TUTORIAL", "bigFont.fnt");
+        if (!generateLabel) return false;
         generateLabel->setScale(0.52f);
         auto generateButton = CCMenuItemSpriteExtra::create(
             generateLabel, this, menu_selector(DecoAIPopup::onGenerate)
         );
+        if (!generateButton) return false;
         auto generateMenu = CCMenu::create();
+        if (!generateMenu) return false;
         generateMenu->addChild(generateButton);
         generateMenu->setPosition({170.f, 23.f});
         m_mainLayer->addChild(generateMenu);
@@ -218,8 +284,7 @@ public:
 
 class $modify(DecoAIMenuLayer, MenuLayer) {
     bool init() {
-        if (!MenuLayer::init())
-            return false;
+        if (!MenuLayer::init()) return false;
 
         auto menu = this->getChildByID("bottom-menu");
         if (menu) {
@@ -228,15 +293,19 @@ class $modify(DecoAIMenuLayer, MenuLayer) {
                 auto button = CCMenuItemSpriteExtra::create(
                     sprite, this, menu_selector(DecoAIMenuLayer::onOpenDecoAI)
                 );
-                button->setID("deco-ai-button"_spr);
-                menu->addChild(button);
-                menu->updateLayout();
+                if (button) {
+                    button->setID("deco-ai-button"_spr);
+                    menu->addChild(button);
+                    menu->updateLayout();
+                }
             }
         }
         return true;
     }
 
     void onOpenDecoAI(CCObject*) {
-        DecoAIPopup::create()->show();
+        auto popup = DecoAIPopup::create();
+        if (popup) popup->show();
+        else FLAlertLayer::create("DECO AI", "The DECO AI window could not be opened.", "OK")->show();
     }
 };
