@@ -5,7 +5,7 @@
 
 using namespace geode::prelude;
 
-class DecoAIPopup : public geode::Popup {
+class DecoAIPopup : public geode::Popup<> {
 protected:
     bool init() {
         if (!Popup::init(280.f, 190.f))
