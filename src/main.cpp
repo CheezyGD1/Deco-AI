@@ -174,14 +174,23 @@ protected:
             m_mainLayer->addChild(note);
         }
 
-        auto scroll = ScrollLayer::create({300.f, 188.f});
+        if (!selectionInfo.empty()) {
+            auto selection = SimpleTextArea::create(selectionInfo, "chatFont.fnt", 0.38f, 280.f);
+            if (selection) {
+                selection->setAnchorPoint({0.5f, 0.5f});
+                selection->setPosition({170.f, 197.f});
+                m_mainLayer->addChild(selection);
+            }
+        }
+
+        auto scroll = ScrollLayer::create({300.f, 158.f});
         if (!scroll) return false;
-        scroll->setPosition({170.f, 122.f});
+        scroll->setPosition({170.f, 108.f});
         m_mainLayer->addChild(scroll);
 
         const float cardHeight = 112.f;
         const float gap = 7.f;
-        const float contentHeight = 16.f + tutorial.steps.size() * (cardHeight + gap) + 24.f;
+        const float contentHeight = 16.f + tutorial.steps.size() * (cardHeight + gap) + 70.f;
         scroll->m_contentLayer->setContentSize({300.f, contentHeight});
 
         float y = contentHeight - cardHeight - 8.f;
@@ -250,22 +259,30 @@ protected:
             y -= cardHeight + gap;
         }
 
-        const std::string paletteText = "PALETTE\n";
-        auto palette = CCLabelBMFont::create(paletteText.c_str(), "chatFont.fnt");
-        if (palette) {
-            palette->setScale(0.42f);
-            palette->setAnchorPoint({0.f, 0.f});
-            palette->setPosition({12.f, 5.f});
-            m_mainLayer->addChild(palette);
-        }
+        auto paletteCard = CCLayerColor::create({23, 21, 38, 255}, 286.f, 58.f);
+        if (paletteCard) {
+            paletteCard->setAnchorPoint({0.f, 0.f});
+            paletteCard->setPosition({7.f, 8.f});
+            scroll->m_contentLayer->addChild(paletteCard);
 
-        if (!selectionInfo.empty()) {
-            auto selection = CCLabelBMFont::create("EDITOR SELECTION INCLUDED", "chatFont.fnt");
-            if (selection) {
-                selection->setScale(0.38f);
-                selection->setPosition({170.f, 19.f});
-                selection->setColor({180, 160, 255});
-                m_mainLayer->addChild(selection);
+            auto paletteTitle = CCLabelBMFont::create("COLOR PALETTE", "bigFont.fnt");
+            if (paletteTitle) {
+                paletteTitle->setScale(0.34f);
+                paletteTitle->setAnchorPoint({0.f, 0.5f});
+                paletteTitle->setPosition({10.f, 43.f});
+                paletteCard->addChild(paletteTitle);
+            }
+
+            std::string paletteDetails;
+            for (const auto& color : tutorial.palette) {
+                if (!paletteDetails.empty()) paletteDetails += "\n";
+                paletteDetails += color;
+            }
+            auto paletteText = SimpleTextArea::create(paletteDetails, "chatFont.fnt", 0.36f, 250.f);
+            if (paletteText) {
+                paletteText->setAnchorPoint({0.f, 1.f});
+                paletteText->setPosition({10.f, 35.f});
+                paletteCard->addChild(paletteText);
             }
         }
 
