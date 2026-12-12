@@ -12,7 +12,23 @@ using namespace geode::prelude;
 class DecoAIPopup : public geode::Popup<> {
 protected:
     TextInput* m_promptInput = nullptr;
+    CCLabelBMFont* m_difficultyLabel = nullptr;
     int m_difficulty = 0;
+
+    void onDifficulty(CCObject*) {
+        m_difficulty = (m_difficulty + 1) % 3;
+
+        const char* names[] = {
+            "Beginner",
+            "Intermediate",
+            "Advanced"
+        };
+
+        m_difficultyLabel->setString(
+            (std::string("Difficulty: ") +
+             names[m_difficulty]).c_str()
+        );
+    }
 
     void onGenerate(CCObject*) {
         std::string prompt = m_promptInput->getString();
@@ -35,7 +51,7 @@ protected:
     }
 
     bool init() {
-        if (!Popup::init(320.f, 260.f))
+        if (!Popup::init(320.f, 280.f))
             return false;
 
         setTitle("DECO AI");
@@ -46,7 +62,7 @@ protected:
         );
 
         subtitle->setScale(0.42f);
-        subtitle->setPosition({160.f, 185.f});
+        subtitle->setPosition({160.f, 205.f});
         m_mainLayer->addChild(subtitle);
 
         m_promptInput = TextInput::create(
@@ -55,44 +71,53 @@ protected:
             "chatFont.fnt"
         );
 
-        m_promptInput->setPosition({160.f, 145.f});
+        m_promptInput->setPosition({160.f, 165.f});
         m_mainLayer->addChild(m_promptInput);
 
-        auto difficulty = CCLabelBMFont::create(
+        m_difficultyLabel = CCLabelBMFont::create(
             "Difficulty: Beginner",
             "bigFont.fnt"
         );
 
-        difficulty->setScale(0.45f);
-        difficulty->setPosition({160.f, 105.f});
-        m_mainLayer->addChild(difficulty);
+        m_difficultyLabel->setScale(0.45f);
+        m_difficultyLabel->setPosition({160.f, 120.f});
+        m_mainLayer->addChild(m_difficultyLabel);
 
-        auto info = CCLabelBMFont::create(
-            "Build decorations manually with guided steps!",
-            "goldFont.fnt"
+        auto difficultyLabel = CCLabelBMFont::create(
+            "CHANGE DIFFICULTY",
+            "bigFont.fnt"
         );
 
-        info->setScale(0.34f);
-        info->setPosition({160.f, 70.f});
-        m_mainLayer->addChild(info);
+        difficultyLabel->setScale(0.45f);
 
-        auto buttonLabel = CCLabelBMFont::create(
+        auto difficultyButton = CCMenuItemLabel::create(
+            difficultyLabel,
+            this,
+            menu_selector(DecoAIPopup::onDifficulty)
+        );
+
+        auto difficultyMenu = CCMenu::create();
+        difficultyMenu->addChild(difficultyButton);
+        difficultyMenu->setPosition({160.f, 85.f});
+        m_mainLayer->addChild(difficultyMenu);
+
+        auto generateLabel = CCLabelBMFont::create(
             "GENERATE TUTORIAL",
             "bigFont.fnt"
         );
 
-        buttonLabel->setScale(0.55f);
+        generateLabel->setScale(0.55f);
 
-        auto button = CCMenuItemLabel::create(
-            buttonLabel,
+        auto generateButton = CCMenuItemLabel::create(
+            generateLabel,
             this,
             menu_selector(DecoAIPopup::onGenerate)
         );
 
-        auto menu = CCMenu::create();
-        menu->addChild(button);
-        menu->setPosition({160.f, 30.f});
-        m_mainLayer->addChild(menu);
+        auto generateMenu = CCMenu::create();
+        generateMenu->addChild(generateButton);
+        generateMenu->setPosition({160.f, 40.f});
+        m_mainLayer->addChild(generateMenu);
 
         return true;
     }
