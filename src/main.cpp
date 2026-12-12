@@ -282,6 +282,12 @@ public:
     }
 };
 
+void openDecoAI() {
+    auto popup = DecoAIPopup::create();
+    if (popup) popup->show();
+    else FLAlertLayer::create("DECO AI", "The DECO AI window could not be opened.", "OK")->show();
+}
+
 class $modify(DecoAIMenuLayer, MenuLayer) {
     bool init() {
         if (!MenuLayer::init()) return false;
