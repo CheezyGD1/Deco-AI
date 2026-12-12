@@ -574,27 +574,38 @@ class $modify(DecoAIMenuLayer, MenuLayer) {
     void onOpenDecoAI(CCObject*) { openDecoAI(); }
 };
 
+static EditorUI* g_decoAIEditor = nullptr;
+
 class $modify(DecoAIEditorUI, EditorUI) {
     static void onModify(auto& self) {
-        // Run after Editor Tab API has initialized its Build mode and vanilla tabs.
-        (void) self.setHookPriorityPost("EditorUI::init", Priority::LatePost);
+        // The API sends this event only after its vanilla Build tabs and modes exist.
+        static auto listener = alpha::editor_tabs::AllTabsInitializedEvent().listen([] {
+            if (g_decoAIEditor) {
+                static_cast<DecoAIEditorUI*>(g_decoAIEditor)->addDecoAITab();
+            }
+        });
+        (void) listener;
+        (void) self;
     }
 
     bool init(LevelEditorLayer* layer) {
-        if (!EditorUI::init(layer)) return false;
+        g_decoAIEditor = this;
+        return EditorUI::init(layer);
+    }
 
+    void addDecoAITab() {
         auto buildMode = alpha::editor_tabs::getMode(alpha::editor_tabs::Build);
         if (!buildMode) {
-            log::warn("DECO AI: Editor Tab API Build mode was unavailable after editor initialization");
-            return true;
+            log::warn("DECO AI: Editor Tab API Build mode was unavailable after tab initialization");
+            return;
         }
 
-        if (buildMode->getTab("cheez.gd.decoai/editor-tab")) return true;
+        if (buildMode->getTab("cheez.gd.decoai/editor-tab")) return;
 
         auto tab = alpha::editor_tabs::EditorTab::create();
         if (!tab) {
             log::warn("DECO AI: could not create editor tab");
-            return true;
+            return;
         }
         tab->setItemless(true);
 
@@ -638,9 +649,9 @@ class $modify(DecoAIEditorUI, EditorUI) {
         }
 
         auto icon = CCLabelBMFont::create("AI", "bigFont.fnt");
-        if (!icon) return true;
+        if (!icon) return;
+        // Native Build tabs use priorities 0-13; 14 places DECO AI beside the final custom tab.
         buildMode->createTab("cheez.gd.decoai/editor-tab", tab, icon, 14);
-        return true;
     }
 
     void onSelectObjects(CCObject*) {
