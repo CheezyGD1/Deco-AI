@@ -9,7 +9,7 @@
 
 using namespace geode::prelude;
 
-class DecoAIPopup : public geode::Popup<> {
+class DecoAIPopup : public geode::Popup {
 protected:
     TextInput* m_promptInput = nullptr;
     CCLabelBMFont* m_difficultyLabel = nullptr;
