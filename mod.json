@@ -6,9 +6,9 @@
   },
   "id": "cheez.gd.decoai",
   "name": "DECO AI",
-  "version": "v1.0.1",
+  "version": "v1.0.2",
   "developer": "CheezyGD1",
-  "description": "Offline Geometry Dash decoration guide with theme-based suggestions.",
+  "description": "Offline Geometry Dash visual decoration guides, templates and editor selection context.",
   "dependencies": {
     "alphalaneous.editortab_api": ">=3.0.3",
     "geode.node-ids": ">=1.20.0"
