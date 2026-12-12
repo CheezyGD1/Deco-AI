@@ -1,5 +1,5 @@
 {
-  "geode": "6.0.0",
+  "geode": "6.1.0",
   "gd": {
     "ios": "2.2091",
     "android": "2.2091"
@@ -8,5 +8,9 @@
   "name": "DECO AI",
   "version": "v1.0.1",
   "developer": "CheezyGD1",
-  "description": "Offline Geometry Dash decoration guide with theme-based suggestions."
+  "description": "Offline Geometry Dash decoration guide with theme-based suggestions.",
+  "dependencies": {
+    "alphalaneous.editortab_api": ">=3.0.3",
+    "geode.node-ids": ">=1.20.0"
+  }
 }
