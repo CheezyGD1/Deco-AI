@@ -6,7 +6,7 @@
 
 using namespace geode::prelude;
 
-class TutorialPopup : public geode::Popup<> {
+class TutorialPopup : public geode::Popup {
 protected:
     DecoAI::Tutorial m_tutorial;
 
