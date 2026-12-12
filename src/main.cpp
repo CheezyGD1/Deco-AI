@@ -166,7 +166,7 @@ protected:
             m_mainLayer->addChild(heading);
         }
 
-        auto note = CCLabelBMFont::create("VISUAL STEPS - NO AUTO EDITING", "chatFont.fnt");
+        auto note = CCLabelBMFont::create("SCHEMATIC PREVIEW - HIGHLIGHT = PLACEMENT TARGET", "chatFont.fnt");
         if (note) {
             note->setScale(0.42f);
             note->setPosition({170.f, 224.f});
@@ -229,10 +229,27 @@ protected:
                     preview->addChild(block);
                 }
 
+                auto detailA = CCLayerColor::create(step.swatch, 13.f, 13.f);
+                if (detailA) {
+                    detailA->setAnchorPoint({0.f, 0.f});
+                    detailA->setPosition({8.f, 7.f});
+                    preview->addChild(detailA);
+                }
+                auto detailB = CCLayerColor::create(step.swatch, 13.f, 13.f);
+                if (detailB) {
+                    detailB->setAnchorPoint({0.f, 0.f});
+                    detailB->setPosition({55.f, 7.f});
+                    preview->addChild(detailB);
+                }
+
+                const CCPoint targetPositions[] = {
+                    {55.f, 58.f}, {8.f, 58.f}, {55.f, 7.f}, {8.f, 7.f},
+                    {33.f, 58.f}, {33.f, 7.f}, {55.f, 33.f}
+                };
                 auto marker = CCLayerColor::create({255, 255, 255, 255}, 8.f, 8.f);
                 if (marker) {
                     marker->setAnchorPoint({0.f, 0.f});
-                    marker->setPosition({55.f, 58.f});
+                    marker->setPosition(targetPositions[i % 7]);
                     preview->addChild(marker);
                 }
             }
@@ -413,14 +430,24 @@ protected:
         };
         const char* templateNames[3] = {"NEON", "FOREST", "LAVA"};
         for (int i = 0; i < 3; ++i) {
-            auto preview = CCLayerColor::create(templateColors[i], 34.f, 24.f);
+            auto preview = CCLayerColor::create({16, 13, 29, 255}, 44.f, 28.f);
             if (preview) {
-                preview->setPosition({63.f + i * 107.f, 112.f});
+                preview->setPosition({58.f + i * 107.f, 110.f});
                 m_mainLayer->addChild(preview);
-                auto inner = CCLayerColor::create({20, 17, 32, 255}, 18.f, 12.f);
-                if (inner) {
-                    inner->setPosition({8.f, 6.f});
-                    preview->addChild(inner);
+                auto mainShape = CCLayerColor::create(templateColors[i], 25.f, 15.f);
+                if (mainShape) {
+                    mainShape->setPosition({5.f, 5.f});
+                    preview->addChild(mainShape);
+                }
+                auto accent = CCLayerColor::create({232, 216, 255, 255}, 7.f, 7.f);
+                if (accent) {
+                    accent->setPosition({32.f, 16.f});
+                    preview->addChild(accent);
+                }
+                auto baseLine = CCLayerColor::create(templateColors[i], 36.f, 3.f);
+                if (baseLine) {
+                    baseLine->setPosition({4.f, 2.f});
+                    preview->addChild(baseLine);
                 }
             }
         }
