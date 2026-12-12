@@ -190,7 +190,7 @@ protected:
 
         const float cardHeight = 112.f;
         const float gap = 7.f;
-        const float contentHeight = 16.f + tutorial.steps.size() * (cardHeight + gap) + 70.f;
+        const float contentHeight = 16.f + tutorial.steps.size() * (cardHeight + gap) + 70.f + 96.f;
         scroll->m_contentLayer->setContentSize({300.f, contentHeight});
 
         float y = contentHeight - cardHeight - 8.f;
@@ -279,7 +279,7 @@ protected:
         auto paletteCard = CCLayerColor::create({23, 21, 38, 255}, 286.f, 58.f);
         if (paletteCard) {
             paletteCard->setAnchorPoint({0.f, 0.f});
-            paletteCard->setPosition({7.f, 8.f});
+            paletteCard->setPosition({7.f, 103.f});
             scroll->m_contentLayer->addChild(paletteCard);
 
             auto paletteTitle = CCLabelBMFont::create("COLOR PALETTE", "bigFont.fnt");
@@ -300,6 +300,67 @@ protected:
                 paletteText->setAnchorPoint({0.f, 1.f});
                 paletteText->setPosition({10.f, 35.f});
                 paletteCard->addChild(paletteText);
+            }
+        }
+
+        auto finishedCard = CCLayerColor::create({23, 21, 38, 255}, 286.f, 88.f);
+        if (finishedCard) {
+            finishedCard->setAnchorPoint({0.f, 0.f});
+            finishedCard->setPosition({7.f, 8.f});
+            scroll->m_contentLayer->addChild(finishedCard);
+
+            auto finishedTitle = CCLabelBMFont::create("FINISHED SECTION PREVIEW", "bigFont.fnt");
+            if (finishedTitle) {
+                finishedTitle->setScale(0.34f);
+                finishedTitle->setAnchorPoint({0.f, 0.5f});
+                finishedTitle->setPosition({10.f, 73.f});
+                finishedCard->addChild(finishedTitle);
+            }
+
+            auto scene = CCLayerColor::create({12, 11, 24, 255}, 264.f, 54.f);
+            if (scene) {
+                scene->setAnchorPoint({0.f, 0.f});
+                scene->setPosition({11.f, 9.f});
+                finishedCard->addChild(scene);
+
+                const auto baseColor = tutorial.steps.empty() ? ccColor4B{81, 37, 138, 255} : tutorial.steps[0].swatch;
+                const auto detailColor = tutorial.steps.size() > 2 ? tutorial.steps[2].swatch : baseColor;
+                const auto lightColor = tutorial.steps.size() > 3 ? tutorial.steps[3].swatch : detailColor;
+
+                auto backing = CCLayerColor::create({40, 32, 58, 255}, 104.f, 35.f);
+                if (backing) {
+                    backing->setAnchorPoint({0.f, 0.f});
+                    backing->setPosition({15.f, 9.f});
+                    scene->addChild(backing);
+                }
+
+                auto structure = CCLayerColor::create(baseColor, 88.f, 25.f);
+                if (structure) {
+                    structure->setAnchorPoint({0.f, 0.f});
+                    structure->setPosition({22.f, 14.f});
+                    scene->addChild(structure);
+                }
+
+                auto detail = CCLayerColor::create(detailColor, 18.f, 18.f);
+                if (detail) {
+                    detail->setAnchorPoint({0.f, 0.f});
+                    detail->setPosition({126.f, 23.f});
+                    scene->addChild(detail);
+                }
+
+                auto highlight = CCLayerColor::create(lightColor, 9.f, 9.f);
+                if (highlight) {
+                    highlight->setAnchorPoint({0.f, 0.f});
+                    highlight->setPosition({153.f, 35.f});
+                    scene->addChild(highlight);
+                }
+
+                auto lowerLine = CCLayerColor::create(detailColor, 220.f, 3.f);
+                if (lowerLine) {
+                    lowerLine->setAnchorPoint({0.f, 0.f});
+                    lowerLine->setPosition({20.f, 5.f});
+                    scene->addChild(lowerLine);
+                }
             }
         }
 
