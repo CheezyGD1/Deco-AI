@@ -27,6 +27,7 @@ namespace {
         CCPoint pos;
         float sx, sy, rotation;
         int color;
+        int objectID;
     };
     struct Palette {
         ccColor3B colors[4];
@@ -92,7 +93,7 @@ namespace {
     }
 
     static int addPaletteChannel(EditorUI* editor, ccColor3B color, float x, float y) {
-        auto triggerObject = editor->m_editorLayer->createObject(kColorTriggerObjectID, { x, y });
+        auto triggerObject = editor->m_editorLayer->createObject(kColorTriggerObjectID, { x, y }, true);
         auto trigger = typeinfo_cast<EffectGameObject*>(triggerObject);
         if (!trigger) return 0;
         const int channel = editor->m_editorLayer->getNextColorChannel();
@@ -104,7 +105,7 @@ namespace {
     }
 
     static void addBlock(EditorUI* editor, Piece const& piece, int channel, ccColor3B color) {
-        auto object = editor->m_editorLayer->createObject(kBlockObjectID, piece.pos);
+        auto object = editor->m_editorLayer->createObject(piece.objectID, piece.pos, true);
         if (!object) return;
         object->m_isNoTouch = true;
         object->setRotation(piece.rotation);
@@ -124,9 +125,9 @@ namespace {
         const float midX = (left + right) * 0.5f;
         const float midY = (bottom + top) * 0.5f;
 
-        auto add = [&](float x, float y, float sx, float sy, float rot, int color) {
+        auto add = [&](float x, float y, float sx, float sy, float rot, int color, int objectID = kBlockObjectID) {
             if (pieces.size() >= limit) return;
-            pieces.push_back({ { x, y }, sx, sy, rot, color % 4 });
+            pieces.push_back({ { x, y }, sx, sy, rot, color % 4, objectID });
         };
 
         // Continuous frame around the selected section, made from real GD block objects.
@@ -139,41 +140,73 @@ namespace {
             add(right, y, 0.20f, std::min(2.4f, step / 30.f), 90.f, 1);
         }
 
-        // Theme-specific accents. All pieces are real object ID 1 blocks, scaled and rotated.
+        // Theme-specific accents use real, decorative Geometry Dash object IDs.
         float outer = g_density == 0 ? 120.f : g_density == 2 ? 60.f : 90.f;
         int n = 0;
         for (float x = left + 15.f; x < right && pieces.size() < limit; x += outer, ++n) {
             float y = (n % 2 == 0) ? bottom - 30.f : top + 30.f;
             switch (g_style) {
                 case Style::Nature:
-                    add(x, y, 0.16f, 1.5f, (n % 2 ? -35.f : 35.f), 2);
-                    add(x + 12.f, y + 12.f, 0.13f, 0.9f, (n % 2 ? 25.f : -25.f), 3);
+                    add(x, y, 0.16f, 1.5f, (n % 2 ? -35.f : 35.f), 2, 1766);
+                    add(x + 12.f, y + 12.f, 0.75f, 0.75f, 0.f, 3, 939);
                     break;
                 case Style::Lava:
-                    add(x, y, 1.7f, 0.16f, (n % 2 ? -18.f : 18.f), 2);
-                    add(x + 18.f, y + 12.f, 0.12f, 0.75f, 45.f, 3);
+                    add(x, y, 1.7f, 0.16f, (n % 2 ? -18.f : 18.f), 2, 1767);
+                    add(x + 18.f, y + 12.f, 0.85f, 0.85f, 45.f, 3, 1765);
                     break;
                 case Style::Cosmic:
-                    add(x, y, 0.65f, 0.65f, 45.f, 3);
-                    add(x + 22.f, y, 1.0f, 0.10f, 0.f, 2);
-                    add(x, y + 22.f, 0.10f, 1.0f, 0.f, 2);
+                    add(x, y, 0.9f, 0.9f, 45.f, 3, 1764);
+                    add(x + 22.f, y, 1.0f, 0.10f, 0.f, 2, 1767);
+                    add(x, y + 22.f, 0.10f, 1.0f, 0.f, 2, 1767);
                     break;
                 case Style::Ice:
-                    add(x, y, 0.18f, 1.8f, (n % 2 ? -25.f : 25.f), 2);
-                    add(x + 13.f, y + 8.f, 0.12f, 0.9f, (n % 2 ? 25.f : -25.f), 3);
+                    add(x, y, 0.18f, 1.8f, (n % 2 ? -25.f : 25.f), 2, 1766);
+                    add(x + 13.f, y + 8.f, 0.85f, 0.85f, (n % 2 ? 25.f : -25.f), 3, 1764);
                     break;
                 default:
-                    add(x, y, 1.8f, 0.14f, (n % 2 ? 45.f : -45.f), 2);
-                    add(x + 15.f, y + 15.f, 0.12f, 0.8f, 90.f, 3);
+                    add(x, y, 1.8f, 0.14f, (n % 2 ? 45.f : -45.f), 2, 1767);
+                    add(x + 15.f, y + 15.f, 0.85f, 0.85f, 90.f, 3, 1765);
                     break;
             }
         }
 
         // Side accents keep narrow selections from looking empty.
         for (float y = bottom + outer; y < top && pieces.size() < limit; y += outer) {
-            add(left - 30.f, y, 0.14f, 1.2f, 90.f, 2);
-            add(right + 30.f, y, 0.14f, 1.2f, 90.f, 2);
+            add(left - 30.f, y, 0.14f, 1.2f, 90.f, 2, 1767);
+            add(right + 30.f, y, 0.14f, 1.2f, 90.f, 2, 1767);
         }
+        // Interior detailing gives the selected area a designed focal pattern.
+        const float innerStep = g_density == 0 ? 150.f : g_density == 2 ? 72.f : 108.f;
+        int detailIndex = 0;
+        for (float x = b.minX + innerStep; x < b.maxX && pieces.size() < limit; x += innerStep) {
+            for (float y = b.minY + innerStep; y < b.maxY && pieces.size() < limit; y += innerStep) {
+                const int paletteIndex = (detailIndex++ % 3) + 1;
+                switch (g_style) {
+                    case Style::Nature:
+                        add(x, y, 0.8f, 0.8f, 0.f, paletteIndex, 939);
+                        if ((detailIndex % 2) == 0)
+                            add(x + 18.f, y + 10.f, 0.12f, 0.8f, 35.f, 3, 1766);
+                        break;
+                    case Style::Lava:
+                        add(x, y, 0.9f, 0.9f, 45.f, paletteIndex, 1765);
+                        add(x + 18.f, y - 12.f, 0.7f, 0.7f, 0.f, 3, 1764);
+                        break;
+                    case Style::Cosmic:
+                        add(x, y, 0.85f, 0.85f, 0.f, paletteIndex, 1021);
+                        add(x + 22.f, y + 14.f, 0.6f, 0.6f, 45.f, 3, 1764);
+                        break;
+                    case Style::Ice:
+                        add(x, y, 0.8f, 0.8f, 0.f, paletteIndex, 1764);
+                        add(x + 16.f, y + 12.f, 0.7f, 0.7f, 0.f, 3, 1766);
+                        break;
+                    default:
+                        add(x, y, 0.8f, 0.8f, 45.f, paletteIndex, 1020);
+                        add(x + 18.f, y + 12.f, 0.65f, 0.65f, 0.f, 3, 1765);
+                        break;
+                }
+            }
+        }
+
         (void)midX;
         (void)midY;
         return pieces;
