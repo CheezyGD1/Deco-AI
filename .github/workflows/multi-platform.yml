@@ -18,7 +18,7 @@ jobs:
       - name: Install backend dependencies
         run: pip install -r backend/requirements.txt
       - name: Run backend tests
-        run: pytest -q backend/tests
+        run: python -m pytest -q backend/tests
 
   build:
     needs: backend-tests
