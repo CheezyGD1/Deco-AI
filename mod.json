@@ -29,6 +29,12 @@
       "name": "Decoration direction",
       "description": "Describe the look you want. Keep it short and specific.",
       "default": "Dark purple futuristic structures, layered depth, clean glow accents, cohesive rate-worthy composition."
+    },
+    "backend-token": {
+      "type": "string",
+      "name": "Backend access token",
+      "description": "Revocable client access token configured on your backend host. This is not your private model API key.",
+      "default": ""
     }
   }
 }
