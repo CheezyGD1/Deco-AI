@@ -5,13 +5,13 @@ from collections import defaultdict, deque
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Request
-from openai import OpenAI
+from openai import AsyncOpenAI
 from pydantic import BaseModel, Field, conint, confloat
 
 app = FastAPI(title="DECO AI Backend", version="0.1.0")
 
 # API credentials are read only from the server environment. Never put them in the mod.
-client = OpenAI(api_key=os.environ.get("OPENAI_API_KEY")) if os.environ.get("OPENAI_API_KEY") else None
+client = AsyncOpenAI(api_key=os.environ.get("OPENAI_API_KEY")) if os.environ.get("OPENAI_API_KEY") else None
 MODEL = os.environ.get("DECO_AI_MODEL", "gpt-4.1-mini")
 ACCESS_TOKEN = os.environ.get("DECO_API_TOKEN", "")
 MAX_REQUESTS_PER_MINUTE = int(os.environ.get("MAX_REQUESTS_PER_MINUTE", "12"))
@@ -116,7 +116,7 @@ User design direction: {payload.prompt}
 """
 
     try:
-        result = client.chat.completions.create(
+        result = await client.chat.completions.create(
             model=MODEL,
             messages=[
                 {"role": "system", "content": "You create valid, safe, structured Geometry Dash decoration plans. Follow the schema exactly."},
