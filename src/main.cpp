@@ -1,19 +1,21 @@
 #include <Geode/Geode.hpp>
 #include <Geode/modify/EditorUI.hpp>
-#include <Geode/utils/web.hpp>
 #include <alphalaneous.editortab_api/API.hpp>
 
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <string>
+#include <cstdint>
+#include <random>
 #include <vector>
 
 using namespace geode::prelude;
 
 namespace {
     constexpr size_t kMaxPlacements = 240;
-    constexpr std::array<int, 6> kAllowedObjectIDs = { 1, 939, 1020, 1021, 1764, 1765 };
+    constexpr std::array<int, 8> kDecorationObjectIDs = {
+        939, 1020, 1021, 1764, 1765, 1766, 1767, 1
+    };
 
     enum class Style { Auto, Neon, Nature, Lava, Cosmic, Ice };
     static Style g_style = Style::Auto;
@@ -23,7 +25,14 @@ namespace {
     static std::vector<Ref<GameObject>> g_lastBatch;
 
     struct Bounds {
-        float minX = 0.f, maxX = 0.f, minY = 0.f, maxY = 0.f;
+        float minX = 0.f;
+        float maxX = 0.f;
+        float minY = 0.f;
+        float maxY = 0.f;
+    };
+
+    struct Palette {
+        ccColor3B colors[4];
     };
 
     static const char* styleName() {
@@ -39,6 +48,23 @@ namespace {
 
     static const char* densityName() {
         return g_density == 0 ? "LOW" : g_density == 2 ? "HIGH" : "MED";
+    }
+
+    static Palette stylePalette() {
+        switch (g_style) {
+            case Style::Neon:
+                return {{{{18, 12, 42}, {117, 45, 220}, {35, 220, 255}, {245, 80, 210}}}};
+            case Style::Nature:
+                return {{{{13, 35, 29}, {45, 130, 85}, {135, 220, 120}, {225, 190, 95}}}};
+            case Style::Lava:
+                return {{{{42, 13, 12}, {170, 43, 20}, {255, 115, 35}, {255, 205, 85}}}};
+            case Style::Cosmic:
+                return {{{{15, 17, 48}, {65, 65, 175}, {155, 100, 235}, {90, 210, 255}}}};
+            case Style::Ice:
+                return {{{{15, 39, 58}, {65, 145, 190}, {150, 225, 255}, {225, 250, 255}}}};
+            default:
+                return {{{{19, 12, 39}, {77, 35, 145}, {157, 82, 245}, {70, 210, 255}}}};
+        }
     }
 
     static bool selectionBounds(EditorUI* editor, Bounds& out, size_t& count) {
@@ -69,105 +95,111 @@ namespace {
         if (!editor || !editor->m_editorLayer) return;
         auto layer = editor->m_editorLayer;
         for (auto& object : g_lastBatch) {
-            if (object && object->getParent()) layer->removeObject(object.data(), true);
+            if (object && object->getParent()) {
+                layer->removeObject(object.data(), true);
+            }
         }
         g_lastBatch.clear();
     }
 
-    static bool isAllowedObject(int id) {
-        return std::find(kAllowedObjectIDs.begin(), kAllowedObjectIDs.end(), id) != kAllowedObjectIDs.end()
-            || id == 1766 || id == 1767;
+    static void addDecoration(
+        EditorUI* editor,
+        int objectID,
+        float x,
+        float y,
+        float scaleX,
+        float scaleY,
+        float rotation,
+        ccColor3B color
+    ) {
+        if (!editor || !editor->m_editorLayer || g_lastBatch.size() >= kMaxPlacements) return;
+        auto object = editor->m_editorLayer->createObject(objectID, { x, y }, true);
+        if (!object) return;
+
+        object->m_isNoTouch = true;
+        object->setRotation(rotation);
+        object->updateCustomScaleX(scaleX);
+        object->updateCustomScaleY(scaleY);
+        object->setObjectColor(color);
+        g_lastBatch.emplace_back(object);
     }
 
-    static bool readNumber(matjson::Value const& value, char const* key, double& out) {
-        auto result = value.get(key);
-        if (!result) return false;
-        auto number = result.unwrap().asDouble();
-        if (!number) return false;
-        out = number.unwrap();
-        return std::isfinite(out);
-    }
-
-    static bool readInteger(matjson::Value const& value, char const* key, int& out) {
-        auto result = value.get(key);
-        if (!result) return false;
-        auto number = result.unwrap().asInt();
-        if (!number) return false;
-        out = static_cast<int>(number.unwrap());
-        return true;
-    }
-
-    static bool readPalette(matjson::Value const& root, std::array<ccColor3B, 4>& palette) {
-        auto result = root.get("palette");
-        if (!result) return false;
-        auto colors = result.unwrap().asArray();
-        if (!colors || colors.unwrap().size() != 4) return false;
-
-        for (size_t i = 0; i < 4; ++i) {
-            auto channels = colors.unwrap()[i].asArray();
-            if (!channels || channels.unwrap().size() != 3) return false;
-            int rgb[3] = {};
-            for (size_t c = 0; c < 3; ++c) {
-                auto channel = channels.unwrap()[c].asInt();
-                if (!channel) return false;
-                rgb[c] = std::clamp(static_cast<int>(channel.unwrap()), 0, 255);
-            }
-            palette[i] = { static_cast<GLubyte>(rgb[0]), static_cast<GLubyte>(rgb[1]), static_cast<GLubyte>(rgb[2]) };
-        }
-        return true;
-    }
-
-    static size_t placePlan(EditorUI* editor, Bounds const& bounds, matjson::Value const& root) {
+    static size_t generateLocalDecoration(EditorUI* editor, Bounds const& bounds, size_t selectedCount) {
         if (!editor || !editor->m_editorLayer) return 0;
 
-        std::array<ccColor3B, 4> palette{};
-        if (!readPalette(root, palette)) return 0;
+        removeLastBatch(editor);
 
-        auto placementsResult = root.get("placements");
-        if (!placementsResult) return 0;
-        auto placements = placementsResult.unwrap().asArray();
-        if (!placements) return 0;
+        const float width = std::max(80.f, bounds.maxX - bounds.minX);
+        const float height = std::max(60.f, bounds.maxY - bounds.minY);
+        const float left = bounds.minX;
+        const float right = bounds.maxX;
+        const float bottom = bounds.minY;
+        const float top = bounds.maxY;
+        const float centerX = (left + right) * 0.5f;
+        const float centerY = (bottom + top) * 0.5f;
 
-        const float centerX = (bounds.minX + bounds.maxX) * 0.5f;
-        const float centerY = (bounds.minY + bounds.maxY) * 0.5f;
-        const float marginX = (bounds.maxX - bounds.minX) * 0.5f + 80.f;
-        const float marginY = (bounds.maxY - bounds.minY) * 0.5f + 80.f;
+        const unsigned int seed = static_cast<unsigned int>(
+            std::abs(static_cast<int>(centerX * 13.f + centerY * 7.f)) + selectedCount * 7919u
+        );
+        std::mt19937 rng(seed);
+        std::uniform_real_distribution<float> unit(0.f, 1.f);
+        std::uniform_real_distribution<float> angle(-8.f, 8.f);
+        std::uniform_real_distribution<float> smallScale(0.48f, 0.82f);
+        std::uniform_real_distribution<float> mediumScale(0.82f, 1.22f);
 
-        size_t placed = 0;
-        for (auto const& item : placements.unwrap()) {
-            if (placed >= kMaxPlacements) break;
-            double x = 0, y = 0, sx = 1, sy = 1, rotation = 0;
-            int objectID = 0, color = 0;
-            if (!readNumber(item, "x", x) || !readNumber(item, "y", y) ||
-                !readNumber(item, "scale_x", sx) || !readNumber(item, "scale_y", sy) ||
-                !readNumber(item, "rotation", rotation) ||
-                !readInteger(item, "object_id", objectID) || !readInteger(item, "color", color)) continue;
-            if (!isAllowedObject(objectID) || color < 0 || color > 3 ||
-                std::abs(x) > marginX || std::abs(y) > marginY ||
-                sx < 0.1 || sx > 5.0 || sy < 0.1 || sy > 5.0 ||
-                std::abs(rotation) > 360.0) continue;
+        auto palette = stylePalette();
+        auto pick = [&](size_t index) -> ccColor3B {
+            return palette.colors[index % 4];
+        };
 
-            auto object = editor->m_editorLayer->createObject(
-                objectID, { centerX + static_cast<float>(x), centerY + static_cast<float>(y) }, true
-            );
-            if (!object) continue;
-            object->m_isNoTouch = true;
-            object->setRotation(static_cast<float>(rotation));
-            object->updateCustomScaleX(static_cast<float>(sx));
-            object->updateCustomScaleY(static_cast<float>(sy));
-            object->setObjectColor(palette[static_cast<size_t>(color)]);
-            g_lastBatch.emplace_back(object);
-            ++placed;
+        // Frame the selected section with repeated structural pieces.
+        const float step = std::clamp(width / (g_density == 0 ? 9.f : g_density == 2 ? 18.f : 13.f), 28.f, 92.f);
+        const float edgeY = std::max(12.f, std::min(34.f, height * 0.18f));
+        for (float x = left; x <= right && g_lastBatch.size() < kMaxPlacements; x += step) {
+            addDecoration(editor, 1764, x, top + edgeY, 0.72f, 0.72f, 0.f, pick(1));
+            addDecoration(editor, 1765, x, bottom - edgeY, 0.72f, 0.72f, 180.f, pick(1));
+            if (unit(rng) > 0.42f) {
+                addDecoration(editor, 939, x, centerY + (unit(rng) - 0.5f) * height * 0.42f,
+                    smallScale(rng), smallScale(rng), angle(rng), pick(2));
+            }
         }
-        return placed;
+
+        // Add balanced side pillars and corner accents.
+        const float sideOffset = std::max(18.f, std::min(48.f, width * 0.12f));
+        const float pillarStep = std::clamp(height / 5.f, 26.f, 68.f);
+        for (float y = bottom; y <= top && g_lastBatch.size() < kMaxPlacements; y += pillarStep) {
+            addDecoration(editor, 1766, left - sideOffset, y, 0.68f, 0.88f, 90.f, pick(1));
+            addDecoration(editor, 1767, right + sideOffset, y, 0.68f, 0.88f, -90.f, pick(1));
+        }
+
+        // Controlled interior detailing creates depth without filling every gap.
+        const int target = g_density == 0 ? 42 : g_density == 2 ? 150 : 90;
+        const int detailCount = std::clamp(
+            target + static_cast<int>(std::min<size_t>(selectedCount, 30)),
+            24, static_cast<int>(kMaxPlacements)
+        );
+        const float safeWidth = std::max(12.f, width - 36.f);
+        const float safeHeight = std::max(12.f, height - 36.f);
+        for (int i = 0; i < detailCount && g_lastBatch.size() < kMaxPlacements; ++i) {
+            const float x = centerX + (unit(rng) - 0.5f) * safeWidth;
+            const float y = centerY + (unit(rng) - 0.5f) * safeHeight;
+            const bool focal = (i % 7) == 0;
+            const int objectID = focal ? 1020 : kDecorationObjectIDs[rng() % kDecorationObjectIDs.size()];
+            const float scale = focal ? mediumScale(rng) : smallScale(rng);
+            addDecoration(
+                editor, objectID, x, y, scale,
+                focal ? scale * 1.18f : scale,
+                angle(rng), pick(focal ? 3 : (rng() % 3) + 1)
+            );
+        }
+
+        // A centered focal motif gives the composition a clear visual anchor.
+        addDecoration(editor, 1021, centerX, centerY, 1.25f, 1.25f, 0.f, pick(3));
+        return g_lastBatch.size();
     }
 }
 
 class $modify(DecoAIEditorUI, EditorUI) {
-    struct Fields {
-        TaskHolder<web::WebResponse> m_aiRequest;
-    };
-
     static void onModify(auto& self) {
         static auto listener = alpha::editor_tabs::AllTabsInitializedEvent().listen([] {
             if (g_editor) static_cast<DecoAIEditorUI*>(g_editor)->addDecoAITab();
@@ -240,7 +272,7 @@ class $modify(DecoAIEditorUI, EditorUI) {
         makeButton("GENERATE", 25.f, menu_selector(DecoAIEditorUI::onAutoDeco));
         makeButton("UNDO", 2.f, menu_selector(DecoAIEditorUI::onUndoDeco));
 
-        auto icon = CCLabelBMFont::create("AI", "bigFont.fnt");
+        auto icon = CCLabelBMFont::create("AD", "bigFont.fnt");
         if (icon) buildMode->createTab("cheez.gd.decoai/auto-deco", tab, icon, 14);
     }
 
@@ -267,78 +299,21 @@ class $modify(DecoAIEditorUI, EditorUI) {
             return;
         }
 
-        auto endpoint = Mod::get()->getSettingValue<std::string>("backend-url");
-        while (!endpoint.empty() && endpoint.back() == '/') endpoint.pop_back();
-        if (endpoint.rfind("https://", 0) != 0) {
-            Notification::create("Set the HTTPS AI server URL in mod settings", NotificationIcon::Error)->show();
+        if (bounds.maxX - bounds.minX < 1.f && bounds.maxY - bounds.minY < 1.f) {
+            Notification::create("Select a wider section to decorate", NotificationIcon::Error)->show();
             return;
         }
 
-        auto token = Mod::get()->getSettingValue<std::string>("backend-token");
-        if (token.empty()) {
-            Notification::create("Set your backend access token in mod settings", NotificationIcon::Error)->show();
+        const auto placed = generateLocalDecoration(this, bounds, selectedCount);
+        if (!placed) {
+            Notification::create("No decoration objects could be placed", NotificationIcon::Error)->show();
             return;
         }
 
-        std::string density = densityName();
-        std::string style = styleName();
-        auto prompt = Mod::get()->getSettingValue<std::string>("design-prompt");
-        auto payload = matjson::makeObject({
-            { "bounds", matjson::makeObject({
-                { "min_x", bounds.minX }, { "max_x", bounds.maxX },
-                { "min_y", bounds.minY }, { "max_y", bounds.maxY }
-            })},
-            { "selected_count", static_cast<int>(selectedCount) },
-            { "style", style == "AUTO" ? "auto" : style },
-            { "density", density == "LOW" ? "low" : density == "HIGH" ? "high" : "medium" },
-            { "prompt", prompt.substr(0, 500) }
-        });
-
-        web::WebRequest request;
-        request.header("Content-Type", "application/json");
-        request.header("Authorization", "Bearer " + token);
-        request.timeout(asp::Duration::fromSecs(90));
-        request.bodyJSON(payload);
-
-        Notification::create("AI is designing your section...", NotificationIcon::Info)->show();
-        m_fields->m_aiRequest.spawn(
-            "DECO AI generation",
-            request.post(endpoint + "/v1/decorate"),
-            [this, bounds](web::WebResponse response) {
-                if (!response.ok()) {
-                    Notification::create(
-                        fmt::format("AI server error ({})", response.code()),
-                        NotificationIcon::Error
-                    )->show();
-                    return;
-                }
-
-                auto parsed = response.json();
-                if (!parsed) {
-                    Notification::create("AI returned invalid data", NotificationIcon::Error)->show();
-                    return;
-                }
-
-                auto root = parsed.unwrap();
-                auto countResult = root.get("placements");
-                if (!countResult || !countResult.unwrap().isArray()) {
-                    Notification::create("AI response is missing placements", NotificationIcon::Error)->show();
-                    return;
-                }
-
-                // Only replace the previous generated batch after a valid response arrives.
-                removeLastBatch(this);
-                const auto placed = placePlan(this, bounds, root);
-                if (!placed) {
-                    Notification::create("AI plan had no usable objects", NotificationIcon::Error)->show();
-                    return;
-                }
-                Notification::create(
-                    fmt::format("AI placed {} decoration objects", placed),
-                    NotificationIcon::Success
-                )->show();
-            }
-        );
+        Notification::create(
+            fmt::format("AUTO DECO placed {} objects locally", placed),
+            NotificationIcon::Success
+        )->show();
     }
 
     void onUndoDeco(CCObject*) {
