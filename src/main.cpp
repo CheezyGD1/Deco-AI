@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstdint>
 #include <random>
+#include <string>
 #include <vector>
 
 using namespace geode::prelude;
@@ -53,17 +54,17 @@ namespace {
     static Palette stylePalette() {
         switch (g_style) {
             case Style::Neon:
-                return {{{{18, 12, 42}, {117, 45, 220}, {35, 220, 255}, {245, 80, 210}}}};
+                return Palette{{ ccColor3B{18, 12, 42}, ccColor3B{117, 45, 220}, ccColor3B{35, 220, 255}, ccColor3B{245, 80, 210} }};
             case Style::Nature:
-                return {{{{13, 35, 29}, {45, 130, 85}, {135, 220, 120}, {225, 190, 95}}}};
+                return Palette{{ ccColor3B{13, 35, 29}, ccColor3B{45, 130, 85}, ccColor3B{135, 220, 120}, ccColor3B{225, 190, 95} }};
             case Style::Lava:
-                return {{{{42, 13, 12}, {170, 43, 20}, {255, 115, 35}, {255, 205, 85}}}};
+                return Palette{{ ccColor3B{42, 13, 12}, ccColor3B{170, 43, 20}, ccColor3B{255, 115, 35}, ccColor3B{255, 205, 85} }};
             case Style::Cosmic:
-                return {{{{15, 17, 48}, {65, 65, 175}, {155, 100, 235}, {90, 210, 255}}}};
+                return Palette{{ ccColor3B{15, 17, 48}, ccColor3B{65, 65, 175}, ccColor3B{155, 100, 235}, ccColor3B{90, 210, 255} }};
             case Style::Ice:
-                return {{{{15, 39, 58}, {65, 145, 190}, {150, 225, 255}, {225, 250, 255}}}};
+                return Palette{{ ccColor3B{15, 39, 58}, ccColor3B{65, 145, 190}, ccColor3B{150, 225, 255}, ccColor3B{225, 250, 255} }};
             default:
-                return {{{{19, 12, 39}, {77, 35, 145}, {157, 82, 245}, {70, 210, 255}}}};
+                return Palette{{ ccColor3B{19, 12, 39}, ccColor3B{77, 35, 145}, ccColor3B{157, 82, 245}, ccColor3B{70, 210, 255} }};
         }
     }
 
