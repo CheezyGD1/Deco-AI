@@ -297,7 +297,7 @@ class $modify(DecoAIEditorUI, EditorUI) {
         web::WebRequest request;
         request.header("Content-Type", "application/json");
         request.header("Authorization", "Bearer " + token);
-        request.timeout(std::chrono::seconds(90));
+        request.timeout(asp::Duration::fromSecs(90));
         request.bodyJSON(payload);
 
         Notification::create("AI is designing your section...", NotificationIcon::Info)->show();
