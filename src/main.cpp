@@ -133,7 +133,6 @@ namespace {
         const float marginX = (bounds.maxX - bounds.minX) * 0.5f + 80.f;
         const float marginY = (bounds.maxY - bounds.minY) * 0.5f + 80.f;
 
-        std::vector<Piece> unused;
         size_t placed = 0;
         for (auto const& item : placements.unwrap()) {
             if (placed >= kMaxPlacements) break;
@@ -286,7 +285,7 @@ class $modify(DecoAIEditorUI, EditorUI) {
             { "selected_count", static_cast<int>(selectedCount) },
             { "style", style == std::string("AUTO") ? "auto" : style },
             { "density", density == std::string("LOW") ? "low" : density == std::string("HIGH") ? "high" : "medium" },
-            { "prompt", prompt }
+            { "prompt", prompt.substr(0, 500) }
         });
 
         web::WebRequest request;
