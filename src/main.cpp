@@ -10,7 +10,6 @@ using namespace geode::prelude;
 
 namespace {
     constexpr int kBlockObjectID = 1;
-    constexpr int kColorTriggerObjectID = 899;
         constexpr size_t kMaxPieces[] = { 80, 150, 240 };
 
     enum class Style { Neon, Nature, Lava, Cosmic, Ice };
@@ -92,26 +91,13 @@ namespace {
         g_lastBatch.clear();
     }
 
-    static int addPaletteChannel(EditorUI* editor, ccColor3B color, float x, float y) {
-        auto triggerObject = editor->m_editorLayer->createObject(kColorTriggerObjectID, { x, y }, true);
-        auto trigger = typeinfo_cast<EffectGameObject*>(triggerObject);
-        if (!trigger) return 0;
-        const int channel = editor->m_editorLayer->getNextColorChannel();
-        trigger->m_triggerTargetColor = color;
-        trigger->m_targetGroupID = channel;
-        trigger->m_duration = 0.f;
-        remember(trigger);
-        return channel;
-    }
-
-    static void addBlock(EditorUI* editor, Piece const& piece, int channel, ccColor3B color) {
+    static void addBlock(EditorUI* editor, Piece const& piece, ccColor3B color) {
         auto object = editor->m_editorLayer->createObject(piece.objectID, piece.pos, true);
         if (!object) return;
         object->m_isNoTouch = true;
         object->setRotation(piece.rotation);
         object->updateCustomScaleX(piece.sx);
         object->updateCustomScaleY(piece.sy);
-        if (object->m_baseColor) object->m_baseColor->m_colorID = channel;
         object->setObjectColor(color);
         remember(object);
     }
@@ -225,18 +211,9 @@ namespace {
         removeLastBatch(editor);
 
         auto palette = paletteForStyle();
-        int channels[4] = {};
-        const float triggerX = bounds.minX - 90.f;
-        for (int i = 0; i < 4; ++i) {
-            channels[i] = addPaletteChannel(editor, palette.colors[i],
-                triggerX - 30.f * (float)(i / 2), bounds.minY + 30.f * (float)(i % 2));
-        }
-
         auto pieces = generatePieces(bounds);
         for (auto const& piece : pieces) {
-            int channel = channels[piece.color];
-            if (channel <= 0) channel = 0;
-            addBlock(editor, piece, channel, palette.colors[piece.color]);
+            addBlock(editor, piece, palette.colors[piece.color]);
         }
 
         if (g_lastBatch.empty()) {
