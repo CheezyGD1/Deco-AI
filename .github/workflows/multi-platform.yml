@@ -21,8 +21,17 @@ jobs:
         working-directory: backend
         run: python -m pytest -q tests
 
-  build:
+  backend-container:
+    name: Validate backend container
+    runs-on: ubuntu-latest
     needs: backend-tests
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build backend image
+        run: docker build -t deco-ai-backend backend
+
+  build:
+    needs: [backend-tests, backend-container]
     strategy:
       fail-fast: false
       matrix:
