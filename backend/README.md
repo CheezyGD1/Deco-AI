@@ -35,7 +35,7 @@ Check `GET /health`. Send a test `POST /v1/decorate` request using the JSON shap
 
 1. Create a new web service/container app from this repository.
 2. Set its Dockerfile path to `backend/Dockerfile` (or set the service root directory to `backend`).
-3. Add `OPENAI_API_KEY` as a secret environment variable in the hosting dashboard.
+3. Add `OPENAI_API_KEY` and `DECO_API_TOKEN` as secret environment variables in the hosting dashboard. Generate a long random value for `DECO_API_TOKEN`; it is the revocable client access token, not the model API key.
 4. Optionally set `DECO_AI_MODEL` and `MAX_REQUESTS_PER_MINUTE`.
 5. Deploy and confirm that `/health` returns `ok: true` and `ai_configured: true`.
 6. Configure the deployed HTTPS endpoint in the Geode mod before enabling online decoration.
