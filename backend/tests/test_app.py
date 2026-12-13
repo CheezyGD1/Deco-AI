@@ -67,7 +67,7 @@ def test_generation_filters_unsupported_object_ids(monkeypatch):
     }
 
     class FakeCompletions:
-        def create(self, **kwargs):
+        async def create(self, **kwargs):
             return SimpleNamespace(
                 choices=[SimpleNamespace(message=SimpleNamespace(content=json.dumps(generated)))]
             )
