@@ -15,7 +15,7 @@ The generator adds real Geometry Dash objects to the level:
 - **UNDO DECO** removes the most recently generated batch
 - Generating again replaces the previous DECO AI batch without deleting the user's original objects
 
-The generator is procedural and runs offline. It does not call a remote AI model or require an API key.
+The current in-game generator is still procedural. An online AI backend scaffold is now included under `backend/`; it accepts selected-section geometry and returns a validated decoration plan. The editor-side network integration and live backend deployment are not complete yet.
 
 ## Compatibility
 
@@ -24,6 +24,10 @@ The generator is procedural and runs offline. It does not call a remote AI model
 - Build targets: iOS, Android 32-bit, Android 64-bit
 
 A successful CI build does not prove that the mod works correctly in-game on every device. Test editor placement, colors, and undo in Geometry Dash before treating a build as release-ready.
+
+## Online AI backend
+
+See [`backend/README.md`](backend/README.md) for local setup and deployment. The backend keeps the model API key server-side. Hosting and model API usage may incur charges. Do not treat online AI as available in-game until the mod is connected to a deployed HTTPS endpoint and tested.
 
 ## Build
 
