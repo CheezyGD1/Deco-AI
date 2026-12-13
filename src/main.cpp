@@ -274,6 +274,12 @@ class $modify(DecoAIEditorUI, EditorUI) {
             return;
         }
 
+        auto token = Mod::get()->getSettingValue<std::string>("backend-token");
+        if (token.empty()) {
+            Notification::create("Set your backend access token in mod settings", NotificationIcon::Error)->show();
+            return;
+        }
+
         auto density = densityName();
         auto style = styleName();
         auto prompt = Mod::get()->getSettingValue<std::string>("design-prompt");
@@ -290,6 +296,7 @@ class $modify(DecoAIEditorUI, EditorUI) {
 
         web::WebRequest request;
         request.header("Content-Type", "application/json");
+        request.header("Authorization", "Bearer " + token);
         request.timeout(std::chrono::seconds(90));
         request.bodyJSON(payload);
 
