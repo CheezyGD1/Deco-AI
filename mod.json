@@ -6,35 +6,11 @@
   },
   "id": "cheez.gd.decoai",
   "name": "AUTO DECO",
-  "version": "v1.1.0",
+  "version": "v1.2.0",
   "developer": "CheezyGD1",
-  "description": "Online AI designs decoration plans for selected Geometry Dash editor sections and places real vanilla objects.",
+  "description": "Offline procedural Geometry Dash editor decorator. Generates real vanilla objects locally with no account, API key, server, or internet connection.",
   "dependencies": {
     "alphalaneous.editortab_api": ">=3.0.3",
     "geode.node-ids": ">=1.20.0"
-  },
-  "settings": {
-    "online-title": {
-      "type": "title",
-      "name": "Online AI"
-    },
-    "backend-url": {
-      "type": "string",
-      "name": "AI backend URL",
-      "description": "Your deployed HTTPS backend URL, without /v1/decorate. The online generator will not run until this is configured.",
-      "default": ""
-    },
-    "design-prompt": {
-      "type": "string",
-      "name": "Decoration direction",
-      "description": "Describe the look you want. Keep it short and specific.",
-      "default": "Dark purple futuristic structures, layered depth, clean glow accents, cohesive rate-worthy composition."
-    },
-    "backend-token": {
-      "type": "string",
-      "name": "Backend access token",
-      "description": "Revocable client access token configured on your backend host. This is not your private model API key.",
-      "default": ""
-    }
   }
 }
