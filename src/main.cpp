@@ -11,8 +11,7 @@ using namespace geode::prelude;
 namespace {
     constexpr int kBlockObjectID = 1;
     constexpr int kColorTriggerObjectID = 899;
-    constexpr float kGrid = 30.f;
-    constexpr size_t kMaxPieces[] = { 80, 150, 240 };
+        constexpr size_t kMaxPieces[] = { 80, 150, 240 };
 
     enum class Style { Neon, Nature, Lava, Cosmic, Ice };
     static Style g_style = Style::Neon;
@@ -93,7 +92,7 @@ namespace {
     }
 
     static int addPaletteChannel(EditorUI* editor, ccColor3B color, float x, float y) {
-        auto triggerObject = editor->createObject(kColorTriggerObjectID, { x, y });
+        auto triggerObject = editor->m_editorLayer->createObject(kColorTriggerObjectID, { x, y });
         auto trigger = typeinfo_cast<EffectGameObject*>(triggerObject);
         if (!trigger) return 0;
         const int channel = editor->m_editorLayer->getNextColorChannel();
@@ -105,7 +104,7 @@ namespace {
     }
 
     static void addBlock(EditorUI* editor, Piece const& piece, int channel, ccColor3B color) {
-        auto object = editor->createObject(kBlockObjectID, piece.pos);
+        auto object = editor->m_editorLayer->createObject(kBlockObjectID, piece.pos);
         if (!object) return;
         object->m_isNoTouch = true;
         object->setRotation(piece.rotation);
