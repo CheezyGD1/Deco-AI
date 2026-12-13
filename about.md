@@ -1,23 +1,22 @@
 # DECO AI
 
-A lightweight, offline Geometry Dash decoration tutor for Geode.
-
-Describe a visual theme and choose a difficulty. DECO AI produces a structured guide with suggested objects, a color palette, decoration layers, and practical building steps.
+An offline Geometry Dash auto-decoration tool for Geode.
 
 ## Features
 
-- Offline, rule-based theme suggestions (no account or API key required)
-- Object and decoration recommendations
-- Color palette suggestions
-- Background, structure, glow, and detail layering guidance
-- Beginner, intermediate, and advanced instructions
-- Scrollable tutorial results
-- Black-and-purple visual direction
-
-## Important
-
-DECO AI does not automatically place objects, edit a level, or connect to an online AI service. It generates suggestions from built-in theme rules, which you apply manually in the Geometry Dash editor.
+- Select objects in the Geometry Dash editor and decorate their surrounding section.
+- Dedicated DECO AI editor tab with AUTO DECO and UNDO DECO.
+- Five visual styles: Neon, Nature, Lava, Cosmic, and Ice.
+- Low, Medium, and High decoration density.
+- Places actual vanilla Geometry Dash decorative objects with themed colors.
+- Adds a frame and procedural detail motifs inside and around the selected area.
+- Replacing a generated batch leaves the user's original selected objects untouched.
+- Runs offline without an API key or remote AI service.
 
 ## Compatibility
 
-Built for Geometry Dash 2.2091 with Geode 6.0.0 metadata. iOS and Android packages must be verified separately after each release build.
+- Geometry Dash 2.2091
+- Geode 6.1.0
+- iOS, Android 32-bit, and Android 64-bit build targets
+
+CI success confirms compilation only. In-game editor placement, color appearance, and undo behavior still require device testing.
