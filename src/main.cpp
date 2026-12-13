@@ -320,7 +320,7 @@ class $modify(DecoAIEditorUI, EditorUI) {
     void onAutoDeco(CCObject*) { decorateSelection(this); }
     void onUndoDeco(CCObject*) {
         if (g_lastBatch.empty()) {
-            Notification::create("Nothing to undo", NotificationIcon::Info)->show();
+            Notification::create("Nothing to undo", NotificationIcon::Error)->show();
             return;
         }
         removeLastBatch(this);
