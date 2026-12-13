@@ -5,12 +5,30 @@
     "android": "2.2091"
   },
   "id": "cheez.gd.decoai",
-  "name": "DECO AI",
-  "version": "v1.0.4",
+  "name": "AUTO DECO",
+  "version": "v1.1.0",
   "developer": "CheezyGD1",
-  "description": "Automatically decorates selected Geometry Dash editor sections with themed vanilla objects.",
+  "description": "Online AI designs decoration plans for selected Geometry Dash editor sections and places real vanilla objects.",
   "dependencies": {
     "alphalaneous.editortab_api": ">=3.0.3",
     "geode.node-ids": ">=1.20.0"
+  },
+  "settings": {
+    "online-title": {
+      "type": "title",
+      "name": "Online AI"
+    },
+    "backend-url": {
+      "type": "string",
+      "name": "AI backend URL",
+      "description": "Your deployed HTTPS backend URL, without /v1/decorate. The online generator will not run until this is configured.",
+      "default": ""
+    },
+    "design-prompt": {
+      "type": "string",
+      "name": "Decoration direction",
+      "description": "Describe the look you want. Keep it short and specific.",
+      "default": "Dark purple futuristic structures, layered depth, clean glow accents, cohesive rate-worthy composition."
+    }
   }
 }
