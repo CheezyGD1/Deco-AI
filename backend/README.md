@@ -16,10 +16,11 @@ python -m venv .venv
 # Activate the virtual environment, then:
 pip install -r requirements.txt
 export OPENAI_API_KEY="your-key"
+export DECO_API_TOKEN="a-long-random-client-token"
 uvicorn app:app --host 127.0.0.1 --port 8080
 ```
 
-Check `GET /health`. Send a test `POST /v1/decorate` request using the JSON shape below:
+Check `GET /health`. For `POST /v1/decorate`, send the configured access token in an `Authorization: Bearer <token>` header and use the JSON shape below:
 
 ```json
 {
