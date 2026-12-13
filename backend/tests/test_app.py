@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
 
-import backend.app as backend
+import app as backend
 
 
 client = TestClient(backend.app)
