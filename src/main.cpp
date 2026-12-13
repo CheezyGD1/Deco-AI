@@ -280,8 +280,8 @@ class $modify(DecoAIEditorUI, EditorUI) {
             return;
         }
 
-        auto density = densityName();
-        auto style = styleName();
+        std::string density = densityName();
+        std::string style = styleName();
         auto prompt = Mod::get()->getSettingValue<std::string>("design-prompt");
         auto payload = matjson::makeObject({
             { "bounds", matjson::makeObject({
@@ -289,8 +289,8 @@ class $modify(DecoAIEditorUI, EditorUI) {
                 { "min_y", bounds.minY }, { "max_y", bounds.maxY }
             })},
             { "selected_count", static_cast<int>(selectedCount) },
-            { "style", style == std::string("AUTO") ? "auto" : style },
-            { "density", density == std::string("LOW") ? "low" : density == std::string("HIGH") ? "high" : "medium" },
+            { "style", style == "AUTO" ? "auto" : style },
+            { "density", density == "LOW" ? "low" : density == "HIGH" ? "high" : "medium" },
             { "prompt", prompt.substr(0, 500) }
         });
 
