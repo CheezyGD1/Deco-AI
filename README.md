@@ -16,7 +16,7 @@ The mod does not paste a rendered image into the level. It creates real game obj
 ## Configure the online service
 
 1. Deploy the container in `backend/` using the instructions in [backend/README.md](backend/README.md).
-2. Set `OPENAI_API_KEY` as a secret environment variable on the host. Never put it in the mod or repository.
+2. Set `OPENAI_API_KEY` and `DECO_API_TOKEN` as secret environment variables on the host. The model API key never goes in the mod. Set the matching revocable `DECO_API_TOKEN` in the Geode mod settings.
 3. Confirm `GET /health` reports `ok: true` and `ai_configured: true`.
 4. In Geode's AUTO DECO mod settings, set **AI backend URL** to the service's HTTPS base URL (no trailing slash required).
 5. Set **Decoration direction** to describe the theme you want.
