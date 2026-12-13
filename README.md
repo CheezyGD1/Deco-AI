@@ -1,21 +1,31 @@
-# DECO AI
+# AUTO DECO
 
-An offline Geometry Dash auto-decoration tool for Geode.
+An online-AI-powered Geometry Dash editor decoration mod for Geode.
 
-## What it does
+## In the editor
 
-Select a group of objects in the Geometry Dash editor, open the **DECO AI** editor tab, choose a visual style and density, then press **AUTO DECO**.
+1. Select the objects/section to decorate.
+2. Open the **AUTO DECO** tab in the Build tab row.
+3. Choose a preferred style and density.
+4. Press **GENERATE**. The mod sends the selected bounds to the configured AI backend.
+5. The AI returns a bounded JSON plan. The mod validates object IDs, coordinates, scale, rotation, and palette before creating real vanilla Geometry Dash objects.
+6. Press **UNDO** to remove the most recently generated batch.
 
-The generator adds real Geometry Dash objects to the level:
-- Five visual styles: Neon, Nature, Lava, Cosmic, and Ice
-- Low, Medium, and High decoration density
-- A frame around the selected section plus themed details inside and around it
-- Vanilla decorative objects such as tiny shapes, rotating shines, and flowers
-- Direct palette colors applied to generated objects
-- **UNDO DECO** removes the most recently generated batch
-- Generating again replaces the previous DECO AI batch without deleting the user's original objects
+The mod does not paste a rendered image into the level. It creates real game objects.
 
-The current in-game generator is still procedural. An online AI backend scaffold is now included under `backend/`; it accepts selected-section geometry and returns a validated decoration plan. The editor-side network integration and live backend deployment are not complete yet.
+## Configure the online service
+
+1. Deploy the container in `backend/` using the instructions in [backend/README.md](backend/README.md).
+2. Set `OPENAI_API_KEY` as a secret environment variable on the host. Never put it in the mod or repository.
+3. Confirm `GET /health` reports `ok: true` and `ai_configured: true`.
+4. In Geode's AUTO DECO mod settings, set **AI backend URL** to the service's HTTPS base URL (no trailing slash required).
+5. Set **Decoration direction** to describe the theme you want.
+
+The repository does not include a deployed service or API credentials. Hosting and model API usage may incur charges. Until a real HTTPS URL is configured, GENERATE will display a setup notification rather than silently using the old procedural generator.
+
+## Backend
+
+See [backend/README.md](backend/README.md). The FastAPI service validates input, limits output size and placement bounds, restricts object IDs, and keeps the model key server-side.
 
 ## Compatibility
 
@@ -23,31 +33,6 @@ The current in-game generator is still procedural. An online AI backend scaffold
 - Geode: 6.1.0
 - Build targets: iOS, Android 32-bit, Android 64-bit
 
-A successful CI build does not prove that the mod works correctly in-game on every device. Test editor placement, colors, and undo in Geometry Dash before treating a build as release-ready.
+## Build and verification
 
-## Online AI backend
-
-See [`backend/README.md`](backend/README.md) for local setup and deployment. The backend keeps the model API key server-side. Hosting and model API usage may incur charges. Do not treat online AI as available in-game until the mod is connected to a deployed HTTPS endpoint and tested.
-
-## Build
-
-Open **Actions → Build DECO AI** and run the workflow, or push a commit to `main`.
-
-The workflow builds iOS, Android 32-bit, and Android 64-bit, then combines the outputs into the `DECO-AI-Mobile` artifact.
-
-## Install
-
-1. Download the combined artifact from a successful GitHub Actions run.
-2. Extract the ZIP archive.
-3. Install the matching platform `.geode` package in Geode.
-4. Restart Geometry Dash if Geode requests it.
-
-If Geode reports that no binary exists for the current platform, check that the archive contains the matching platform build. Do not rename a package from another platform.
-
-## Project layout
-
-- `src/main.cpp` — editor tab, selection bounds, procedural decoration, and undo
-- `mod.json` — Geode mod metadata
-- `about.md` — mod description
-- `.github/workflows/multi-platform.yml` — mobile build and packaging workflow
-- `CMakeLists.txt` — CMake / Geode SDK configuration
+Pushes to `main` trigger the mobile build workflow. The workflow also runs backend tests. A successful CI build proves compilation/package creation only; it does not prove in-game placement, visuals, or undo. Test on the target device before treating a build as release-ready.
