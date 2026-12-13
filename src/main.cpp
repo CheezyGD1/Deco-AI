@@ -47,11 +47,11 @@ namespace {
     }
     static Palette paletteForStyle() {
         switch (g_style) {
-            case Style::Nature: return {{{{ 48, 112, 67 }, { 104, 170, 92 }, { 188, 220, 132 }, { 225, 240, 190 }}}};
-            case Style::Lava: return {{{{ 126, 35, 20 }, { 205, 69, 24 }, { 255, 137, 43 }, { 255, 218, 112 }}}};
-            case Style::Cosmic: return {{{{ 57, 38, 126 }, { 112, 76, 194 }, { 182, 145, 255 }, { 150, 224, 255 }}}};
-            case Style::Ice: return {{{{ 55, 111, 165 }, { 95, 177, 220 }, { 174, 226, 246 }, { 235, 250, 255 }}}};
-            default: return {{{{ 47, 26, 104 }, { 103, 55, 184 }, { 178, 91, 255 }, { 232, 205, 255 }}}};
+            case Style::Nature: return {{{ 48, 112, 67 }, { 104, 170, 92 }, { 188, 220, 132 }, { 225, 240, 190 }}};
+            case Style::Lava: return {{{ 126, 35, 20 }, { 205, 69, 24 }, { 255, 137, 43 }, { 255, 218, 112 }}};
+            case Style::Cosmic: return {{{ 57, 38, 126 }, { 112, 76, 194 }, { 182, 145, 255 }, { 150, 224, 255 }}};
+            case Style::Ice: return {{{ 55, 111, 165 }, { 95, 177, 220 }, { 174, 226, 246 }, { 235, 250, 255 }}};
+            default: return {{{ 47, 26, 104 }, { 103, 55, 184 }, { 178, 91, 255 }, { 232, 205, 255 }}};
         }
     }
 
@@ -233,6 +233,7 @@ class $modify(DecoAIEditorUI, EditorUI) {
     bool init(LevelEditorLayer* layer) {
         if (!EditorUI::init(layer)) return false;
         g_editor = this;
+        g_lastBatch.clear();
         addDecoAITab();
         return true;
     }
@@ -266,21 +267,29 @@ class $modify(DecoAIEditorUI, EditorUI) {
 
         g_styleLabel = CCLabelBMFont::create("", "bigFont.fnt");
         if (g_styleLabel) {
-            g_styleLabel->setScale(0.39f);
-            g_styleLabel->setPosition({ 90.f, 78.f });
-            tab->addChild(g_styleLabel);
+            g_styleLabel->setScale(0.40f);
+            auto styleButton = CCMenuItemSpriteExtra::create(g_styleLabel, this, menu_selector(DecoAIEditorUI::onStyle));
+            auto styleMenu = CCMenu::create();
+            if (styleButton && styleMenu) {
+                styleMenu->addChild(styleButton);
+                styleMenu->setPosition({ 90.f, 78.f });
+                tab->addChild(styleMenu);
+            }
         }
         g_densityLabel = CCLabelBMFont::create("", "bigFont.fnt");
         if (g_densityLabel) {
-            g_densityLabel->setScale(0.39f);
-            g_densityLabel->setPosition({ 90.f, 56.f });
-            tab->addChild(g_densityLabel);
+            g_densityLabel->setScale(0.40f);
+            auto densityButton = CCMenuItemSpriteExtra::create(g_densityLabel, this, menu_selector(DecoAIEditorUI::onDensity));
+            auto densityMenu = CCMenu::create();
+            if (densityButton && densityMenu) {
+                densityMenu->addChild(densityButton);
+                densityMenu->setPosition({ 90.f, 54.f });
+                tab->addChild(densityMenu);
+            }
         }
         updateOptionLabels();
-        makeButton("CHANGE STYLE", 32.f, menu_selector(DecoAIEditorUI::onStyle));
-        makeButton("CHANGE DENSITY", 8.f, menu_selector(DecoAIEditorUI::onDensity));
-        makeButton("AUTO DECO", -16.f, menu_selector(DecoAIEditorUI::onAutoDeco));
-        makeButton("UNDO DECO", -40.f, menu_selector(DecoAIEditorUI::onUndoDeco));
+        makeButton("AUTO DECO", 28.f, menu_selector(DecoAIEditorUI::onAutoDeco));
+        makeButton("UNDO DECO", 3.f, menu_selector(DecoAIEditorUI::onUndoDeco));
 
         auto icon = CCLabelBMFont::create("AI", "bigFont.fnt");
         if (icon) buildMode->createTab("cheez.gd.decoai/editor-tab", tab, icon, 14);
