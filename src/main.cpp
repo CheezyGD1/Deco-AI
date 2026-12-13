@@ -221,7 +221,7 @@ namespace {
             return 0;
         }
         Notification::create(
-            fmt::format("Added {} {} decoration objects", pieces.size(), styleName()),
+            fmt::format("Added {} {} decoration objects", g_lastBatch.size(), styleName()),
             NotificationIcon::Success
         )->show();
         return pieces.size();
@@ -318,7 +318,14 @@ class $modify(DecoAIEditorUI, EditorUI) {
         updateOptionLabels();
     }
     void onAutoDeco(CCObject*) { decorateSelection(this); }
-    void onUndoDeco(CCObject*) { removeLastBatch(this); Notification::create("Last DECO AI batch removed", NotificationIcon::Success)->show(); }
+    void onUndoDeco(CCObject*) {
+        if (g_lastBatch.empty()) {
+            Notification::create("Nothing to undo", NotificationIcon::Info)->show();
+            return;
+        }
+        removeLastBatch(this);
+        Notification::create("Last DECO AI batch removed", NotificationIcon::Success)->show();
+    }
 };
 
 EditorUI* DecoAIEditorUI::g_editor = nullptr;
