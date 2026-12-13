@@ -1,11 +1,11 @@
 # AUTO DECO
 
-AUTO DECO is an online-AI-powered Geometry Dash editor decoration mod for Geode.
+AUTO DECO is an offline procedural Geometry Dash editor decorator for Geode.
 
-Select a section in the editor, open the AUTO DECO tab, choose a preferred style and density, and generate a structured decoration plan from the configured AI backend. The mod validates the returned placements and creates actual vanilla Geometry Dash objects. Generated objects can be removed with UNDO.
+Select a section in the editor, open the AUTO DECO tab, choose a style and density, and generate a decoration arrangement locally. It creates real vanilla Geometry Dash objects and includes an undo action for the most recent generated batch.
 
-Configure the deployed HTTPS backend URL and your decoration direction in the mod settings. The private model API key belongs only on the backend host.
+There is no AI API, API key, account, token, server, hosting, or internet connection required. Styles include Auto, Neon, Nature, Lava, Cosmic, and Ice.
 
 Compatibility target: Geometry Dash 2.2091, Geode 6.1.0, iOS and Android.
 
-The backend must be deployed and configured separately. A successful CI build does not prove in-game behavior; test object IDs, colors, placement, asynchronous cancellation, and undo in Geometry Dash before release.
+A successful CI build verifies compilation and packaging only. Test generated objects, placement, colors, and undo in Geometry Dash before release.
