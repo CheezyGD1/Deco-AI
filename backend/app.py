@@ -72,10 +72,10 @@ async def decorate(payload: DecorateRequest, request: Request):
     window.append(now)
 
     b = payload.bounds
-    if b.max_x <= b.min_x or b.max_y <= b.min_y:
+    if b.max_x < b.min_x or b.max_y < b.min_y:
         raise HTTPException(status_code=422, detail="The selected section must have a non-zero width and height.")
 
-    width, height = b.max_x - b.min_x, b.max_y - b.min_y
+    width, height = max(1.0, b.max_x - b.min_x), max(1.0, b.max_y - b.min_y)
     center_x, center_y = (b.min_x + b.max_x) / 2, (b.min_y + b.max_y) / 2
     max_items = {"low": 80, "medium": 150, "high": 240}[payload.density]
     # Keep the model output bounded, even if the prompt asks for more.
