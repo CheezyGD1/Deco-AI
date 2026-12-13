@@ -1,48 +1,49 @@
 # DECO AI
 
-An offline Geometry Dash decoration tutor for Geode.
+An offline Geometry Dash auto-decoration tool for Geode.
 
 ## What it does
 
-Enter a decoration idea, choose Beginner, Intermediate, or Advanced, and generate a guide containing:
-- Suggested objects and decoration types
-- A coordinated color palette
-- Background, glow, structure, and detail layers
-- Step-by-step building suggestions
+Select a group of objects in the Geometry Dash editor, open the **DECO AI** editor tab, choose a visual style and density, then press **AUTO DECO**.
 
-The generator uses built-in keyword and theme rules. It does **not** use a remote AI model, require an API key, or automatically edit/place objects in your level. You build the suggested design manually in the Geometry Dash editor.
+The generator adds real Geometry Dash objects to the level:
+- Five visual styles: Neon, Nature, Lava, Cosmic, and Ice
+- Low, Medium, and High decoration density
+- A frame around the selected section plus themed details inside and around it
+- Vanilla decorative objects such as tiny shapes, rotating shines, and flowers
+- Direct palette colors applied to generated objects
+- **UNDO DECO** removes the most recently generated batch
+- Generating again replaces the previous DECO AI batch without deleting the user's original objects
+
+The generator is procedural and runs offline. It does not call a remote AI model or require an API key.
 
 ## Compatibility
 
 - Geometry Dash: 2.2091
-- Geode metadata: 6.0.0
-- Build targets configured: iOS, Android 32-bit, Android 64-bit
+- Geode: 6.1.0
+- Build targets: iOS, Android 32-bit, Android 64-bit
 
-A successful CI build does not by itself prove that the resulting package installs on every device. Use the matching mobile package and verify it in Geode.
+A successful CI build does not prove that the mod works correctly in-game on every device. Test editor placement, colors, and undo in Geometry Dash before treating a build as release-ready.
 
 ## Build
 
-This repository uses the official Geode build action. Open **Actions → Build DECO AI** and run the workflow, or push a commit to `main`.
+Open **Actions → Build DECO AI** and run the workflow, or push a commit to `main`.
 
-The workflow builds iOS, Android 32-bit, and Android 64-bit separately, then combines the platform outputs into the `DECO-AI-Mobile` artifact.
+The workflow builds iOS, Android 32-bit, and Android 64-bit, then combines the outputs into the `DECO-AI-Mobile` artifact.
 
 ## Install
 
 1. Download the combined artifact from a successful GitHub Actions run.
 2. Extract the ZIP archive.
-3. Install the `.geode` package in Geode on a supported Geometry Dash installation.
+3. Install the matching platform `.geode` package in Geode.
 4. Restart Geometry Dash if Geode requests it.
 
-If Geode reports that no binary exists for the current platform, do not rename the file or install a different platform build. Check that the combined archive actually contains the matching platform binary.
+If Geode reports that no binary exists for the current platform, check that the archive contains the matching platform build. Do not rename a package from another platform.
 
 ## Project layout
 
-- `src/main.cpp` — menu button, popup UI, offline guide generation
+- `src/main.cpp` — editor tab, selection bounds, procedural decoration, and undo
 - `mod.json` — Geode mod metadata
 - `about.md` — mod description
 - `.github/workflows/multi-platform.yml` — mobile build and packaging workflow
 - `CMakeLists.txt` — CMake / Geode SDK configuration
-
-## License
-
-See the repository's license file if one is added. No license is currently included.
