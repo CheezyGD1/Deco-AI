@@ -1,4 +1,5 @@
 import os
+import secrets
 import time
 from collections import defaultdict, deque
 from typing import Literal
@@ -12,6 +13,7 @@ app = FastAPI(title="DECO AI Backend", version="0.1.0")
 # API credentials are read only from the server environment. Never put them in the mod.
 client = OpenAI(api_key=os.environ.get("OPENAI_API_KEY")) if os.environ.get("OPENAI_API_KEY") else None
 MODEL = os.environ.get("DECO_AI_MODEL", "gpt-4.1-mini")
+ACCESS_TOKEN = os.environ.get("DECO_API_TOKEN", "")
 MAX_REQUESTS_PER_MINUTE = int(os.environ.get("MAX_REQUESTS_PER_MINUTE", "12"))
 _requests: dict[str, deque[float]] = defaultdict(deque)
 
@@ -59,6 +61,12 @@ def health():
 
 @app.post("/v1/decorate", response_model=DecorateResponse)
 async def decorate(payload: DecorateRequest, request: Request):
+    if not ACCESS_TOKEN:
+        raise HTTPException(status_code=503, detail="Service access is not configured on the server.")
+    authorization = request.headers.get("authorization", "")
+    supplied_token = authorization.removeprefix("Bearer ").strip()
+    if not supplied_token or not secrets.compare_digest(supplied_token, ACCESS_TOKEN):
+        raise HTTPException(status_code=401, detail="Unauthorized.")
     if client is None:
         raise HTTPException(status_code=503, detail="AI service is not configured on the server.")
 
