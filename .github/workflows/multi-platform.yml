@@ -1,5 +1,4 @@
-
-name: Build DECO AI
+name: Build AUTO DECO
 
 on:
   push:
@@ -8,7 +7,21 @@ on:
   workflow_dispatch:
 
 jobs:
+  backend-tests:
+    name: Test online AI backend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install backend dependencies
+        run: pip install -r backend/requirements.txt
+      - name: Run backend tests
+        run: pytest -q backend/tests
+
   build:
+    needs: backend-tests
     strategy:
       fail-fast: false
       matrix:
@@ -22,13 +35,10 @@ jobs:
           - name: Android64
             os: ubuntu-latest
             target: Android64
-
     name: Build ${{ matrix.config.name }}
     runs-on: ${{ matrix.config.os }}
-
     steps:
-      - uses: actions/checkout@v7
-
+      - uses: actions/checkout@v4
       - name: Build mod
         uses: geode-sdk/build-geode-mod@main
         with:
@@ -39,14 +49,12 @@ jobs:
     name: Package mobile builds
     runs-on: ubuntu-latest
     needs: build
-
     steps:
       - uses: geode-sdk/build-geode-mod/combine@main
         id: combine
         with:
           zstd: false
-
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v4
         with:
-          name: DECO-AI-Mobile
+          name: AUTO-DECO-Mobile
           path: ${{ steps.combine.outputs.build-output }}
