@@ -67,9 +67,6 @@ async def decorate(payload: DecorateRequest, request: Request):
     supplied_token = authorization.removeprefix("Bearer ").strip()
     if not supplied_token or not secrets.compare_digest(supplied_token, ACCESS_TOKEN):
         raise HTTPException(status_code=401, detail="Unauthorized.")
-    if client is None:
-        raise HTTPException(status_code=503, detail="AI service is not configured on the server.")
-
     now = time.monotonic()
     key = request.client.host if request.client else "unknown"
     window = _requests[key]
@@ -82,6 +79,10 @@ async def decorate(payload: DecorateRequest, request: Request):
     b = payload.bounds
     if b.max_x < b.min_x or b.max_y < b.min_y:
         raise HTTPException(status_code=422, detail="The selected section must have a non-zero width and height.")
+
+    if client is None:
+        raise HTTPException(status_code=503, detail="AI service is not configured on the server.")
+
 
     width, height = max(1.0, b.max_x - b.min_x), max(1.0, b.max_y - b.min_y)
     center_x, center_y = (b.min_x + b.max_x) / 2, (b.min_y + b.max_y) / 2
