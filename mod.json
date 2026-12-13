@@ -6,7 +6,7 @@
   },
   "id": "cheez.gd.decoai",
   "name": "DECO AI",
-  "version": "v1.0.3",
+  "version": "v1.0.4",
   "developer": "CheezyGD1",
   "description": "Automatically decorates selected Geometry Dash editor sections with themed vanilla objects.",
   "dependencies": {
