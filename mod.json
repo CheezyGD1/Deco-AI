@@ -6,9 +6,9 @@
   },
   "id": "cheez.gd.decoai",
   "name": "AUTO DECO",
-  "version": "v1.2.0",
+  "version": "v1.3.0",
   "developer": "CheezyGD1",
-  "description": "Offline procedural Geometry Dash editor decorator. Generates real vanilla objects locally with no account, API key, server, or internet connection.",
+  "description": "Offline Geometry Dash decorator with restrained, structured layouts instead of random decoration spam.",
   "dependencies": {
     "alphalaneous.editortab_api": ">=3.0.3",
     "geode.node-ids": ">=1.20.0"
