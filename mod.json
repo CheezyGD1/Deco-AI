@@ -6,7 +6,7 @@
   },
   "id": "cheez.gd.decoai",
   "name": "DECO AI",
-  "version": "v1.5.1",
+  "version": "v1.6.0",
   "developer": "CheezyGD1",
   "description": "AI-powered Geometry Dash decorator using Cloudflare Workers AI and validated native object placement.",
   "dependencies": {
@@ -16,8 +16,8 @@
   "settings": {
     "ai-title": {
       "type": "title",
-      "name": "AI Decoration Planner",
-      "description": "Connect to the CheezyT Cloudflare Worker. The Cloudflare account credential stays on the Worker, not in the mod."
+      "name": "Deco AI Planner",
+      "description": "Choose a specialist AI role and visual template. Connect to the CheezyT Cloudflare Worker."
     },
     "worker-url": {
       "type": "string",
