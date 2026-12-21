@@ -6,11 +6,30 @@
   },
   "id": "cheez.gd.decoai",
   "name": "AUTO DECO",
-  "version": "v1.4.0",
+  "version": "v1.5.0",
   "developer": "CheezyGD1",
-  "description": "Offline Geometry Dash decorator with four reference-based templates and restrained vanilla-object layouts.",
+  "description": "AI-powered Geometry Dash decorator using a Cloudflare Workers AI planner and validated native object placement.",
   "dependencies": {
     "alphalaneous.editortab_api": ">=3.0.3",
     "geode.node-ids": ">=1.20.0"
+  },
+  "settings": {
+    "ai-title": {
+      "type": "title",
+      "name": "AI Decoration Planner",
+      "description": "Connect your own free Cloudflare Worker. The Cloudflare account credential stays on the Worker, not in the mod."
+    },
+    "worker-url": {
+      "type": "string",
+      "name": "AI Worker URL",
+      "description": "Your deployed Deco-AI Worker URL.",
+      "default": ""
+    },
+    "access-key": {
+      "type": "string",
+      "name": "Worker Access Key",
+      "description": "The shared secret configured as DECOAI_ACCESS_KEY in your Worker. This is not your Cloudflare API token.",
+      "default": ""
+    }
   }
 }
