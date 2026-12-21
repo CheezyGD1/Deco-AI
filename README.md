@@ -1,60 +1,41 @@
 # AUTO DECO
 
-AUTO DECO v1.3.0 is an **offline procedural decorator** for Geometry Dash 2.2091 and Geode 6.1.0.
+AUTO DECO is an AI-powered Geometry Dash 2.2091 / Geode 6.1.0 decorator.
 
-## Use it
+## How the AI pipeline works
 
-1. Open a level in the Geometry Dash editor.
-2. Select the section you want to decorate.
-3. Open the **AUTO DECO** tab in the Build tab row.
-4. Tap **STYLE** to cycle through Auto, Neon, Nature, Lava, Cosmic, and Ice.
-5. Tap **DENSITY** to choose Low, Medium, or High.
-6. Tap **GENERATE**. Decorations are created locally as real vanilla Geometry Dash objects.
-7. Tap **UNDO** to remove the most recently generated batch.
+1. The mod reads the selected section's bounds and object positions.
+2. It sends that context, the chosen style, visual direction, and density to your configured Deco-AI Worker.
+3. Cloudflare Workers AI runs `@cf/zai-org/glm-4.7-flash` and proposes a structured decoration plan.
+4. The Worker validates the plan and returns object IDs, positions, scales, rotations, and RGB colors.
+5. The C++ mod validates the plan again and creates actual vanilla Geometry Dash objects.
+6. UNDO removes the last generated batch.
 
-## Offline by design
+This is a genuine model-backed planner, not the old hard-coded layout generator. If the Worker is missing or the model request fails, generation stops; there is no fake procedural fallback.
 
-- No AI API, API key, account, token, backend, hosting, or internet connection.
-- No network requests or remote services.
-- Procedural layouts, palettes, and placement are generated on-device.
-- Generated decorations are actual in-game objects, not a screenshot or pasted image.
-- The generator is deterministic for the same selected area and selection size, so pressing Generate again on the same selection produces a consistent arrangement.
+## Free setup
 
-The generator now builds a restrained composition instead of scattering decorations across the selection: an aligned outer frame, a few structural ribs, one focal cluster, and a sparse grid of supporting accents. Low, Medium, and High change the grid spacing and frame rhythm; they do not multiply random objects. The layout is deterministic for the same selection. It is still procedural rather than AI and cannot guarantee a rated or rate-worthy result.
+Cloudflare Workers AI currently includes a free allocation of 10,000 Neurons per day. Quotas and model availability can change. Cloudflare currently lists `@cf/zai-org/glm-4.7-flash` among models available on Workers Free.
 
-## Compatibility
+1. Deploy the Worker from the `worker/` folder with an AI binding named `AI`.
+2. Set a Worker secret named `DECOAI_ACCESS_KEY` to a strong value you choose.
+3. Deploy the Worker.
+4. Open Geode's AUTO DECO settings in Geometry Dash.
+5. Set **AI Worker URL** to your deployed Worker URL.
+6. Set **Worker Access Key** to the same value as the Worker secret.
+7. Select a section in the editor and press GENERATE.
 
-- Geometry Dash: 2.2091
-- Geode: 6.1.0
-- Build targets: iOS, Android 32-bit, Android 64-bit
+The Cloudflare account credential is not embedded in the mod. The Worker access key is a separate shared secret used only to restrict requests to your Worker. Do not publish it. Never paste your Cloudflare account API token into the mod.
 
-## Build and verification
+## Validation and limitations
 
-Pushes to `main` trigger the multi-platform Geode build workflow. CI verifies that the mod compiles and packages for supported targets. A successful CI build does not prove in-game visuals or editor behavior; test on the target device before treating a build as release-ready.
+- Only the allowlisted vanilla object IDs are accepted.
+- The Worker and the mod both validate coordinates and placement fields.
+- A generated batch is capped at 240 objects.
+- Selected object positions are sent to your configured Worker for inference.
+- The mod creates real GD objects; it does not paste screenshots into levels.
+- The AI can still make imperfect design decisions. Review the result and use UNDO if needed; a model-generated layout is not automatically rate-worthy.
 
+## Build and test
 
-## Picture-based style references
-
-The in-game **TEMPLATE** selector now offers four hand-arranged layouts inspired by real Geometry Dash editor/deco references. These reference pictures are hosted by their original publishers and are linked here for visual guidance; they are not copied into the mod or redistributed as game assets.
-
-### Amethyst
-![Geometry Dash amethyst-style editor reference](https://fiverr-res.cloudinary.com/images/t_main1%2Cq_auto%2Cf_auto%2Cq_auto%2Cf_auto/gigs/497409187/original/242ce99f5b9fc8efdde75dab5f3fdb23349fd081/decorate-your-geometry-dash-level-build-gp-for-you.png)
-
-Source: [Fiverr reference image](https://www.fiverr.com/tesdi_gd/decorate-your-geometry-dash-level-build-gp-for-you)
-
-### Purple glow / tech
-![Geometry Dash purple glow editor reference](https://fiverr-res.cloudinary.com/images/t_main1%2Cq_auto%2Cf_auto%2Cq_auto%2Cf_auto/gigs/478880785/original/9c18f018478e7d9d79fa5f005dfc383290fccfd1/do-geometry-dash-decoration-gd-deco-gameplay-texture-pack-thumbnail-level-layout.png)
-
-Source: [Fiverr reference image](https://www.fiverr.com/miracle_kelvin/do-geometry-dash-decoration-gd-deco-gameplay-texture-pack-thumbnail-level-layout)
-
-### Teal tech
-![Geometry Dash teal editor reference](https://m.gjcdn.net/fireside-post-image/900/44248572-hv8cbrwi-v4.webp)
-
-Source: [Game Jolt Geometry Dash community](https://gamejolt.com/realm/geometry-dash)
-
-### Block template workflow
-![Geometry Dash 2.2 block template editor](https://steamuserimages-a.akamaihd.net/ugc/2273819444667145469/A1A638726F9E79E446B054A8DE951C0DBFDE54DF/)
-
-Source: [Steam Community guide to 2.2 block templates](https://steamcommunity.com/sharedfiles/filedetails/?id=3118408382)
-
-The templates are built from vanilla Geometry Dash objects at runtime. The pictures are visual references only; AUTO DECO does not paste screenshots or external images into levels.
+Pushes to `main` trigger the Geode multi-platform build workflow. A successful compile does not prove in-game visuals or editor behavior; test on Geometry Dash iOS 2.2091 before treating a build as release-ready.
