@@ -105,7 +105,18 @@ namespace {
                 out.maxY = std::max(out.maxY, p.y);
             }
         }
-        return !first;
+        if (first) return false;
+        // A vertical or horizontal selection can have a zero-width/height AABB.
+        // Expand only that axis so the Worker accepts narrow selected sections.
+        if (out.maxX - out.minX < 1.f) {
+            out.minX -= 50.f;
+            out.maxX += 50.f;
+        }
+        if (out.maxY - out.minY < 1.f) {
+            out.minY -= 50.f;
+            out.maxY += 50.f;
+        }
+        return true;
     }
 
     static void removeLastBatch(EditorUI* editor) {
