@@ -127,75 +127,85 @@ namespace {
 
     static size_t generateLocalDecoration(EditorUI* editor, Bounds const& bounds, size_t selectedCount) {
         if (!editor || !editor->m_editorLayer) return 0;
-
         removeLastBatch(editor);
 
-        const float width = std::max(80.f, bounds.maxX - bounds.minX);
-        const float height = std::max(60.f, bounds.maxY - bounds.minY);
-        const float left = bounds.minX;
-        const float right = bounds.maxX;
-        const float bottom = bounds.minY;
-        const float top = bounds.maxY;
-        const float centerX = (left + right) * 0.5f;
-        const float centerY = (bottom + top) * 0.5f;
+        const float rawWidth = bounds.maxX - bounds.minX;
+        const float rawHeight = bounds.maxY - bounds.minY;
+        const float width = std::max(120.f, rawWidth);
+        const float height = std::max(90.f, rawHeight);
+        const float cx = (bounds.minX + bounds.maxX) * 0.5f;
+        const float cy = (bounds.minY + bounds.maxY) * 0.5f;
+        const float left = cx - width * 0.5f;
+        const float right = cx + width * 0.5f;
+        const float bottom = cy - height * 0.5f;
+        const float top = cy + height * 0.5f;
 
-        const unsigned int seed = static_cast<unsigned int>(
-            std::abs(static_cast<int>(centerX * 13.f + centerY * 7.f)) + selectedCount * 7919u
+        // Use a stable seed, but keep the composition grid-driven rather than noisy.
+        const uint32_t seed = static_cast<uint32_t>(
+            std::abs(static_cast<int>(cx * 13.f + cy * 7.f)) + selectedCount * 7919u
         );
         std::mt19937 rng(seed);
-        std::uniform_real_distribution<float> unit(0.f, 1.f);
-        std::uniform_real_distribution<float> angle(-8.f, 8.f);
-        std::uniform_real_distribution<float> smallScale(0.48f, 0.82f);
-        std::uniform_real_distribution<float> mediumScale(0.82f, 1.22f);
-
+        std::uniform_real_distribution<float> tinyJitter(-2.5f, 2.5f);
+        std::uniform_real_distribution<float> angle(-3.f, 3.f);
         auto palette = stylePalette();
-        auto pick = [&](size_t index) -> ccColor3B {
-            return palette.colors[index % 4];
-        };
+        auto color = [&](size_t i) { return palette.colors[i % 4]; };
 
-        // Frame the selected section with repeated structural pieces.
-        const float step = std::clamp(width / (g_density == 0 ? 9.f : g_density == 2 ? 18.f : 13.f), 28.f, 92.f);
-        const float edgeY = std::max(12.f, std::min(34.f, height * 0.18f));
-        for (float x = left; x <= right && g_lastBatch.size() < kMaxPlacements; x += step) {
-            addDecoration(editor, 1764, x, top + edgeY, 0.72f, 0.72f, 0.f, pick(1));
-            addDecoration(editor, 1765, x, bottom - edgeY, 0.72f, 0.72f, 180.f, pick(1));
-            if (unit(rng) > 0.42f) {
-                addDecoration(editor, 939, x, centerY + (unit(rng) - 0.5f) * height * 0.42f,
-                    smallScale(rng), smallScale(rng), angle(rng), pick(2));
+        const float margin = std::clamp(std::min(width, height) * 0.12f, 18.f, 34.f);
+        const float innerLeft = left + margin;
+        const float innerRight = right - margin;
+        const float innerBottom = bottom + margin;
+        const float innerTop = top - margin;
+        const float innerWidth = std::max(24.f, innerRight - innerLeft);
+        const float innerHeight = std::max(24.f, innerTop - innerBottom);
+        const float edgeStep = g_density == 0 ? 96.f : g_density == 2 ? 52.f : 72.f;
+
+        // 1) A clean outer frame. Pieces are evenly spaced and aligned.
+        for (float x = left + 10.f; x <= right - 10.f && g_lastBatch.size() < kMaxPlacements; x += edgeStep) {
+            addDecoration(editor, 1764, x, top + 12.f, 0.68f, 0.68f, 0.f, color(1));
+            addDecoration(editor, 1765, x, bottom - 12.f, 0.68f, 0.68f, 180.f, color(1));
+        }
+        for (float y = bottom + 12.f; y <= top - 12.f && g_lastBatch.size() < kMaxPlacements; y += edgeStep) {
+            addDecoration(editor, 1766, left - 12.f, y, 0.66f, 0.82f, 90.f, color(1));
+            addDecoration(editor, 1767, right + 12.f, y, 0.66f, 0.82f, -90.f, color(1));
+        }
+
+        // 2) A small number of matching structural ribs creates readable sections.
+        const int ribCount = std::clamp(static_cast<int>(innerWidth / 190.f), 1, 4);
+        for (int i = 1; i <= ribCount; ++i) {
+            const float x = innerLeft + innerWidth * (static_cast<float>(i) / (ribCount + 1));
+            addDecoration(editor, 1766, x, cy, 0.52f, 0.72f, 0.f, color(2));
+            addDecoration(editor, 1767, x, cy + 22.f, 0.38f, 0.52f, 0.f, color(1));
+        }
+
+        // 3) One deliberate focal cluster, with two smaller balanced satellites.
+        const float focalScale = std::clamp(std::min(width, height) / 115.f, 0.78f, 1.35f);
+        addDecoration(editor, 1021, cx, cy, focalScale, focalScale, 0.f, color(3));
+        const float satelliteOffset = std::min(innerWidth * 0.29f, 115.f);
+        if (satelliteOffset > 32.f) {
+            addDecoration(editor, 1020, cx - satelliteOffset, cy, 0.66f, 0.66f, 0.f, color(2));
+            addDecoration(editor, 1020, cx + satelliteOffset, cy, 0.66f, 0.66f, 0.f, color(2));
+        }
+
+        // 4) Sparse, aligned accents. Density changes spacing, never turns into confetti.
+        const int columns = g_density == 0 ? 3 : g_density == 2 ? 6 : 4;
+        const int rows = g_density == 0 ? 2 : g_density == 2 ? 4 : 3;
+        for (int row = 0; row < rows && g_lastBatch.size() < kMaxPlacements; ++row) {
+            for (int col = 0; col < columns && g_lastBatch.size() < kMaxPlacements; ++col) {
+                // Leave the focal zone open so the center remains readable.
+                if (row == rows / 2 && col == columns / 2) continue;
+                const float x = innerLeft + innerWidth * (static_cast<float>(col) + 0.5f) / columns;
+                const float y = innerBottom + innerHeight * (static_cast<float>(row) + 0.5f) / rows;
+                const bool major = ((row + col) % 3) == 0;
+                addDecoration(
+                    editor, major ? 939 : 1,
+                    x + tinyJitter(rng), y + tinyJitter(rng),
+                    major ? 0.62f : 0.42f, major ? 0.62f : 0.42f,
+                    angle(rng), color(major ? 2 : 1)
+                );
             }
         }
 
-        // Add balanced side pillars and corner accents.
-        const float sideOffset = std::max(18.f, std::min(48.f, width * 0.12f));
-        const float pillarStep = std::clamp(height / 5.f, 26.f, 68.f);
-        for (float y = bottom; y <= top && g_lastBatch.size() < kMaxPlacements; y += pillarStep) {
-            addDecoration(editor, 1766, left - sideOffset, y, 0.68f, 0.88f, 90.f, pick(1));
-            addDecoration(editor, 1767, right + sideOffset, y, 0.68f, 0.88f, -90.f, pick(1));
-        }
-
-        // Controlled interior detailing creates depth without filling every gap.
-        const int target = g_density == 0 ? 42 : g_density == 2 ? 150 : 90;
-        const int detailCount = std::clamp(
-            target + static_cast<int>(std::min<size_t>(selectedCount, 30)),
-            24, static_cast<int>(kMaxPlacements)
-        );
-        const float safeWidth = std::max(12.f, width - 36.f);
-        const float safeHeight = std::max(12.f, height - 36.f);
-        for (int i = 0; i < detailCount && g_lastBatch.size() < kMaxPlacements; ++i) {
-            const float x = centerX + (unit(rng) - 0.5f) * safeWidth;
-            const float y = centerY + (unit(rng) - 0.5f) * safeHeight;
-            const bool focal = (i % 7) == 0;
-            const int objectID = focal ? 1020 : kDecorationObjectIDs[rng() % kDecorationObjectIDs.size()];
-            const float scale = focal ? mediumScale(rng) : smallScale(rng);
-            addDecoration(
-                editor, objectID, x, y, scale,
-                focal ? scale * 1.18f : scale,
-                angle(rng), pick(focal ? 3 : (rng() % 3) + 1)
-            );
-        }
-
-        // A centered focal motif gives the composition a clear visual anchor.
-        addDecoration(editor, 1021, centerX, centerY, 1.25f, 1.25f, 0.f, pick(3));
+        // Keep the result intentionally restrained; selected-object count does not inflate it.
         return g_lastBatch.size();
     }
 }
