@@ -71,7 +71,9 @@ async function runEditorPlanner(input, env) {
       { role: "user", content: JSON.stringify(prompt) }
     ],
     max_tokens: 4096,
-    temperature: 0.35
+    temperature: 0.35,
+    chat_template_kwargs: { enable_thinking: false },
+    response_format: { type: "json_object" }
   });
   const raw = result?.response || result?.result?.response || result?.output || "";
   const plan = parseModelJson(raw);
@@ -125,7 +127,9 @@ async function runBackendPlanner(input, env) {
       }) }
     ],
     max_tokens: 4096,
-    temperature: 0.25
+    temperature: 0.25,
+    chat_template_kwargs: { enable_thinking: false },
+    response_format: { type: "json_object" }
   });
   const raw = result?.response || result?.result?.response || result?.output || "";
   const plan = parseModelJson(raw);
