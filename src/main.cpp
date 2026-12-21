@@ -229,7 +229,7 @@ class $modify(DecoAIEditorUI, EditorUI) {
         if (!tab) return;
         tab->setItemless(true);
 
-        auto title = CCLabelBMFont::create("AUTO DECO", "bigFont.fnt");
+        auto title = CCLabelBMFont::create("DECO AI", "bigFont.fnt");
         if (title) {
             title->setScale(0.43f);
             title->setPosition({ 90.f, 105.f });
@@ -287,7 +287,7 @@ class $modify(DecoAIEditorUI, EditorUI) {
         makeButton("GENERATE", 18.f, menu_selector(DecoAIEditorUI::onAutoDeco));
         makeButton("UNDO", -4.f, menu_selector(DecoAIEditorUI::onUndoDeco));
 
-        auto icon = CCLabelBMFont::create("AD", "bigFont.fnt");
+        auto icon = CCLabelBMFont::create("AI", "bigFont.fnt");
         if (icon) buildMode->createTab("cheez.gd.decoai/auto-deco", tab, icon, 14);
     }
 
