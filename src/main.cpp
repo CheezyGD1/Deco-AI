@@ -19,9 +19,12 @@ namespace {
     };
 
     enum class Style { Auto, Neon, Nature, Lava, Cosmic, Ice };
+    enum class Template { Amethyst, Tech, Teal, Classic };
     static Style g_style = Style::Auto;
+    static Template g_template = Template::Amethyst;
     static int g_density = 1;
     static CCLabelBMFont* g_styleLabel = nullptr;
+    static CCLabelBMFont* g_templateLabel = nullptr;
     static CCLabelBMFont* g_densityLabel = nullptr;
     static std::vector<Ref<GameObject>> g_lastBatch;
 
@@ -44,6 +47,15 @@ namespace {
             case Style::Cosmic: return "COSMIC";
             case Style::Ice: return "ICE";
             default: return "AUTO";
+        }
+    }
+
+    static const char* templateName() {
+        switch (g_template) {
+            case Template::Tech: return "TECH GRID";
+            case Template::Teal: return "TEAL CORE";
+            case Template::Classic: return "CLASSIC";
+            default: return "AMETHYST";
         }
     }
 
@@ -129,83 +141,109 @@ namespace {
         if (!editor || !editor->m_editorLayer) return 0;
         removeLastBatch(editor);
 
-        const float rawWidth = bounds.maxX - bounds.minX;
-        const float rawHeight = bounds.maxY - bounds.minY;
-        const float width = std::max(120.f, rawWidth);
-        const float height = std::max(90.f, rawHeight);
+        const float width = std::max(120.f, bounds.maxX - bounds.minX);
+        const float height = std::max(90.f, bounds.maxY - bounds.minY);
         const float cx = (bounds.minX + bounds.maxX) * 0.5f;
         const float cy = (bounds.minY + bounds.maxY) * 0.5f;
         const float left = cx - width * 0.5f;
         const float right = cx + width * 0.5f;
         const float bottom = cy - height * 0.5f;
         const float top = cy + height * 0.5f;
-
-        // Use a stable seed, but keep the composition grid-driven rather than noisy.
-        const uint32_t seed = static_cast<uint32_t>(
-            std::abs(static_cast<int>(cx * 13.f + cy * 7.f)) + selectedCount * 7919u
-        );
-        std::mt19937 rng(seed);
-        std::uniform_real_distribution<float> tinyJitter(-2.5f, 2.5f);
-        std::uniform_real_distribution<float> angle(-3.f, 3.f);
-        auto palette = stylePalette();
+        const float margin = std::clamp(std::min(width, height) * 0.14f, 20.f, 38.f);
+        const float inL = left + margin;
+        const float inR = right - margin;
+        const float inB = bottom + margin;
+        const float inT = top - margin;
+        const float inW = std::max(24.f, inR - inL);
+        const float inH = std::max(24.f, inT - inB);
+        const float step = g_density == 0 ? 104.f : g_density == 2 ? 64.f : 82.f;
+        const auto palette = stylePalette();
         auto color = [&](size_t i) { return palette.colors[i % 4]; };
 
-        const float margin = std::clamp(std::min(width, height) * 0.12f, 18.f, 34.f);
-        const float innerLeft = left + margin;
-        const float innerRight = right - margin;
-        const float innerBottom = bottom + margin;
-        const float innerTop = top - margin;
-        const float innerWidth = std::max(24.f, innerRight - innerLeft);
-        const float innerHeight = std::max(24.f, innerTop - innerBottom);
-        const float edgeStep = g_density == 0 ? 96.f : g_density == 2 ? 52.f : 72.f;
-
-        // 1) A clean outer frame. Pieces are evenly spaced and aligned.
-        for (float x = left + 10.f; x <= right - 10.f && g_lastBatch.size() < kMaxPlacements; x += edgeStep) {
-            addDecoration(editor, 1764, x, top + 12.f, 0.68f, 0.68f, 0.f, color(1));
-            addDecoration(editor, 1765, x, bottom - 12.f, 0.68f, 0.68f, 180.f, color(1));
+        // All four presets are hand-arranged GD object compositions. No scatter placement.
+        // Their visual direction is based on the real editor references in templates/README.md.
+        for (float x = left + 12.f; x <= right - 12.f && g_lastBatch.size() < kMaxPlacements; x += step) {
+            addDecoration(editor, 1764, x, top + 10.f, 0.62f, 0.62f, 0.f, color(1));
+            addDecoration(editor, 1765, x, bottom - 10.f, 0.62f, 0.62f, 180.f, color(1));
         }
-        for (float y = bottom + 12.f; y <= top - 12.f && g_lastBatch.size() < kMaxPlacements; y += edgeStep) {
-            addDecoration(editor, 1766, left - 12.f, y, 0.66f, 0.82f, 90.f, color(1));
-            addDecoration(editor, 1767, right + 12.f, y, 0.66f, 0.82f, -90.f, color(1));
+        for (float y = bottom + 12.f; y <= top - 12.f && g_lastBatch.size() < kMaxPlacements; y += step) {
+            addDecoration(editor, 1766, left - 10.f, y, 0.62f, 0.78f, 90.f, color(1));
+            addDecoration(editor, 1767, right + 10.f, y, 0.62f, 0.78f, -90.f, color(1));
         }
 
-        // 2) A small number of matching structural ribs creates readable sections.
-        const int ribCount = std::clamp(static_cast<int>(innerWidth / 190.f), 1, 4);
-        for (int i = 1; i <= ribCount; ++i) {
-            const float x = innerLeft + innerWidth * (static_cast<float>(i) / (ribCount + 1));
-            addDecoration(editor, 1766, x, cy, 0.52f, 0.72f, 0.f, color(2));
-            addDecoration(editor, 1767, x, cy + 22.f, 0.38f, 0.52f, 0.f, color(1));
-        }
-
-        // 3) One deliberate focal cluster, with two smaller balanced satellites.
-        const float focalScale = std::clamp(std::min(width, height) / 115.f, 0.78f, 1.35f);
-        addDecoration(editor, 1021, cx, cy, focalScale, focalScale, 0.f, color(3));
-        const float satelliteOffset = std::min(innerWidth * 0.29f, 115.f);
-        if (satelliteOffset > 32.f) {
-            addDecoration(editor, 1020, cx - satelliteOffset, cy, 0.66f, 0.66f, 0.f, color(2));
-            addDecoration(editor, 1020, cx + satelliteOffset, cy, 0.66f, 0.66f, 0.f, color(2));
-        }
-
-        // 4) Sparse, aligned accents. Density changes spacing, never turns into confetti.
-        const int columns = g_density == 0 ? 3 : g_density == 2 ? 6 : 4;
-        const int rows = g_density == 0 ? 2 : g_density == 2 ? 4 : 3;
-        for (int row = 0; row < rows && g_lastBatch.size() < kMaxPlacements; ++row) {
-            for (int col = 0; col < columns && g_lastBatch.size() < kMaxPlacements; ++col) {
-                // Leave the focal zone open so the center remains readable.
-                if (row == rows / 2 && col == columns / 2) continue;
-                const float x = innerLeft + innerWidth * (static_cast<float>(col) + 0.5f) / columns;
-                const float y = innerBottom + innerHeight * (static_cast<float>(row) + 0.5f) / rows;
-                const bool major = ((row + col) % 3) == 0;
-                addDecoration(
-                    editor, major ? 939 : 1,
-                    x + tinyJitter(rng), y + tinyJitter(rng),
-                    major ? 0.62f : 0.42f, major ? 0.62f : 0.42f,
-                    angle(rng), color(major ? 2 : 1)
-                );
+        switch (g_template) {
+            case Template::Amethyst: {
+                // Framed purple-glow look: one focal crystal/core and paired side ornaments.
+                const float scale = std::clamp(std::min(width, height) / 125.f, 0.78f, 1.3f);
+                addDecoration(editor, 1021, cx, cy, scale, scale, 0.f, color(3));
+                const float offset = std::min(inW * 0.30f, 112.f);
+                if (offset > 30.f) {
+                    addDecoration(editor, 1020, cx - offset, cy, 0.66f, 0.66f, 0.f, color(2));
+                    addDecoration(editor, 1020, cx + offset, cy, 0.66f, 0.66f, 0.f, color(2));
+                }
+                for (int i = 0; i < 4; ++i) {
+                    const float x = (i % 2) ? inR : inL;
+                    const float y = (i < 2) ? inT : inB;
+                    addDecoration(editor, 939, x, y, 0.48f, 0.48f, 45.f, color(2));
+                }
+                break;
+            }
+            case Template::Tech: {
+                // Repeated square-grid structure with aligned rails and node accents.
+                const int ribs = g_density == 0 ? 2 : g_density == 2 ? 5 : 3;
+                for (int i = 1; i <= ribs; ++i) {
+                    const float x = inL + inW * static_cast<float>(i) / (ribs + 1);
+                    addDecoration(editor, 1766, x, cy, 0.48f, 0.78f, 0.f, color(2));
+                    addDecoration(editor, 1767, x, cy + 18.f, 0.36f, 0.48f, 0.f, color(1));
+                }
+                for (int i = 1; i <= 2; ++i) {
+                    const float y = inB + inH * static_cast<float>(i) / 3.f;
+                    addDecoration(editor, 1764, cx, y, 0.5f, 0.5f, 90.f, color(1));
+                }
+                addDecoration(editor, 1021, cx, cy, 0.82f, 0.82f, 0.f, color(3));
+                break;
+            }
+            case Template::Teal: {
+                // Teal mechanical look: twin rails, central hub, balanced side nodes.
+                const float railY = std::min(inH * 0.28f, 46.f);
+                for (float sign : { -1.f, 1.f }) {
+                    const float y = cy + sign * railY;
+                    for (float x = inL; x <= inR; x += step) {
+                        addDecoration(editor, 1764, x, y, 0.46f, 0.46f, 0.f, color(1));
+                    }
+                }
+                addDecoration(editor, 1021, cx, cy, 0.95f, 0.95f, 0.f, color(3));
+                addDecoration(editor, 1020, inL + inW * 0.18f, cy, 0.58f, 0.58f, 0.f, color(2));
+                addDecoration(editor, 1020, inR - inW * 0.18f, cy, 0.58f, 0.58f, 0.f, color(2));
+                break;
+            }
+            case Template::Classic: {
+                // Clean block-design frame: corner brackets and a restrained center marker.
+                const float xInset = std::min(inW * 0.18f, 58.f);
+                const float yInset = std::min(inH * 0.18f, 42.f);
+                for (float sign : { -1.f, 1.f }) {
+                    addDecoration(editor, 1766, cx + sign * (inW * 0.5f - xInset), cy, 0.54f, 0.88f, 0.f, color(2));
+                    addDecoration(editor, 1764, cx, cy + sign * (inH * 0.5f - yInset), 0.54f, 0.54f, 90.f, color(1));
+                }
+                addDecoration(editor, 939, cx, cy, 0.72f, 0.72f, 0.f, color(3));
+                break;
             }
         }
 
-        // Keep the result intentionally restrained; selected-object count does not inflate it.
+        // Sparse supporting details are placed on a fixed grid and kept away from the focal point.
+        const int columns = g_density == 0 ? 2 : g_density == 2 ? 5 : 3;
+        const int rows = g_density == 0 ? 2 : g_density == 2 ? 4 : 3;
+        for (int row = 0; row < rows && g_lastBatch.size() < kMaxPlacements; ++row) {
+            for (int col = 0; col < columns && g_lastBatch.size() < kMaxPlacements; ++col) {
+                if (row == rows / 2 && col == columns / 2) continue;
+                const float x = inL + inW * (static_cast<float>(col) + 0.5f) / columns;
+                const float y = inB + inH * (static_cast<float>(row) + 0.5f) / rows;
+                const bool accent = ((row + col) % 2) == 0;
+                addDecoration(editor, accent ? 939 : 1, x, y,
+                    accent ? 0.46f : 0.34f, accent ? 0.46f : 0.34f,
+                    0.f, color(accent ? 2 : 1));
+            }
+        }
         return g_lastBatch.size();
     }
 }
@@ -244,6 +282,18 @@ class $modify(DecoAIEditorUI, EditorUI) {
             tab->addChild(title);
         }
 
+        g_templateLabel = CCLabelBMFont::create("", "bigFont.fnt");
+        if (g_templateLabel) {
+            g_templateLabel->setScale(0.36f);
+            auto button = CCMenuItemSpriteExtra::create(g_templateLabel, this, menu_selector(DecoAIEditorUI::onTemplate));
+            auto menu = CCMenu::create();
+            if (button && menu) {
+                menu->addChild(button);
+                menu->setPosition({ 90.f, 84.f });
+                tab->addChild(menu);
+            }
+        }
+
         g_styleLabel = CCLabelBMFont::create("", "bigFont.fnt");
         if (g_styleLabel) {
             g_styleLabel->setScale(0.39f);
@@ -251,7 +301,7 @@ class $modify(DecoAIEditorUI, EditorUI) {
             auto menu = CCMenu::create();
             if (button && menu) {
                 menu->addChild(button);
-                menu->setPosition({ 90.f, 78.f });
+                menu->setPosition({ 90.f, 62.f });
                 tab->addChild(menu);
             }
         }
@@ -263,7 +313,7 @@ class $modify(DecoAIEditorUI, EditorUI) {
             auto menu = CCMenu::create();
             if (button && menu) {
                 menu->addChild(button);
-                menu->setPosition({ 90.f, 53.f });
+                menu->setPosition({ 90.f, 40.f });
                 tab->addChild(menu);
             }
         }
@@ -280,16 +330,22 @@ class $modify(DecoAIEditorUI, EditorUI) {
             menu->setPosition({ 90.f, y });
             tab->addChild(menu);
         };
-        makeButton("GENERATE", 25.f, menu_selector(DecoAIEditorUI::onAutoDeco));
-        makeButton("UNDO", 2.f, menu_selector(DecoAIEditorUI::onUndoDeco));
+        makeButton("GENERATE", 18.f, menu_selector(DecoAIEditorUI::onAutoDeco));
+        makeButton("UNDO", -4.f, menu_selector(DecoAIEditorUI::onUndoDeco));
 
         auto icon = CCLabelBMFont::create("AD", "bigFont.fnt");
         if (icon) buildMode->createTab("cheez.gd.decoai/auto-deco", tab, icon, 14);
     }
 
     void updateOptionLabels() {
+        if (g_templateLabel) g_templateLabel->setString((std::string("TEMPLATE: ") + templateName()).c_str());
         if (g_styleLabel) g_styleLabel->setString((std::string("STYLE: ") + styleName()).c_str());
         if (g_densityLabel) g_densityLabel->setString((std::string("DENSITY: ") + densityName()).c_str());
+    }
+
+    void onTemplate(CCObject*) {
+        g_template = static_cast<Template>((static_cast<int>(g_template) + 1) % 4);
+        updateOptionLabels();
     }
 
     void onStyle(CCObject*) {
