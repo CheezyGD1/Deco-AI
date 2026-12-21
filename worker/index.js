@@ -1,6 +1,7 @@
 const MODEL = "@cf/zai-org/glm-4.7-flash";
 const ALLOWED_IDS = new Set([1, 939, 1020, 1021, 1764, 1765, 1766, 1767]);
 const MAX_PLACEMENTS = 240;
+const MAX_BODY_BYTES = 160_000;
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -9,100 +10,195 @@ function json(data, status = 200) {
   });
 }
 
+function safeEqual(a, b) {
+  if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length) return false;
+  let mismatch = 0;
+  for (let i = 0; i < a.length; i++) mismatch |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return mismatch === 0;
+}
+
+function parseModelJson(raw) {
+  let text = String(raw || "").trim();
+  text = text.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+  const first = text.indexOf("{");
+  const last = text.lastIndexOf("}");
+  if (first < 0 || last <= first) throw new Error("Model did not return a JSON object");
+  return JSON.parse(text.slice(first, last + 1));
+}
+
+function clamp(value, min, max, fallback) {
+  const number = Number(value);
+  return Number.isFinite(number) ? Math.max(min, Math.min(max, number)) : fallback;
+}
+
+async function runEditorPlanner(input, env) {
+  const b = input.bounds || {};
+  const bounds = {
+    minX: Number(b.minX), maxX: Number(b.maxX),
+    minY: Number(b.minY), maxY: Number(b.maxY)
+  };
+  if (!Object.values(bounds).every(Number.isFinite) ||
+      bounds.maxX - bounds.minX < 1 || bounds.maxY - bounds.minY < 1) {
+    return json({ error: "Invalid selected-area bounds." }, 400);
+  }
+
+  const selectedObjects = Array.isArray(input.selectedObjects) ? input.selectedObjects.slice(0, 180) : [];
+  const density = String(input.density || "MED").slice(0, 12);
+  const style = String(input.style || "AUTO").slice(0, 24);
+  const template = String(input.template || "AMETHYST").slice(0, 32);
+  const system = [
+    "You are Deco-AI, an expert Geometry Dash 2.2 level decorator.",
+    "Design a cohesive, intentional decoration composition for the selected level section.",
+    "Use the supplied bounds and selected object positions as spatial context.",
+    "Do not place objects randomly or spam repeated objects.",
+    "Build visual hierarchy with coherent framing, block-design structures, balanced motifs, controlled negative space, repeated rhythm, and one clear focal point.",
+    "Keep the gameplay path readable and avoid covering existing gameplay objects.",
+    "Use ONLY these vanilla Geometry Dash object IDs: 1, 939, 1020, 1021, 1764, 1765, 1766, 1767. Never invent IDs.",
+    "Keep placements within the supplied selected bounds plus at most 100 units.",
+    "Use scaleX and scaleY from 0.2 to 1.8, rotation from -360 to 360, and RGB color values from 0 to 255.",
+    "Return 20 to 100 placements when the selected area is large enough, fewer for small areas.",
+    "Return ONLY JSON: { \"placements\": [{ \"objectId\": 939, \"x\": 100, \"y\": 100, \"scaleX\": 1, \"scaleY\": 1, \"rotation\": 0, \"color\": [150,80,240] }] }.",
+    "No markdown or explanations."
+  ].join(" ");
+  const prompt = {
+    bounds, selectedObjects, style, template, density,
+    maxPlacements: MAX_PLACEMENTS
+  };
+
+  const result = await env.AI.run(env.DECO_AI_MODEL || MODEL, {
+    messages: [
+      { role: "system", content: system },
+      { role: "user", content: JSON.stringify(prompt) }
+    ],
+    max_tokens: 4096,
+    temperature: 0.35
+  });
+  const raw = result?.response || result?.result?.response || result?.output || "";
+  const plan = parseModelJson(raw);
+  if (!Array.isArray(plan.placements)) throw new Error("AI response has no placements array");
+
+  const margin = 100;
+  const placements = plan.placements.slice(0, MAX_PLACEMENTS).filter(p =>
+    p && ALLOWED_IDS.has(Number(p.objectId)) &&
+    [p.x, p.y, p.scaleX, p.scaleY, p.rotation].every(v => Number.isFinite(Number(v))) &&
+    Number(p.x) >= bounds.minX - margin && Number(p.x) <= bounds.maxX + margin &&
+    Number(p.y) >= bounds.minY - margin && Number(p.y) <= bounds.maxY + margin
+  ).map(p => ({
+    objectId: Number(p.objectId),
+    x: Number(p.x), y: Number(p.y),
+    scaleX: clamp(p.scaleX, 0.15, 2.5, 1),
+    scaleY: clamp(p.scaleY, 0.15, 2.5, 1),
+    rotation: clamp(p.rotation, -360, 360, 0),
+    color: Array.isArray(p.color) && p.color.length === 3
+      ? p.color.map(v => Math.round(clamp(v, 0, 255, 157)))
+      : [157, 82, 245]
+  }));
+  if (!placements.length) throw new Error("AI returned no valid Geometry Dash placements");
+  return json({ placements, model: env.DECO_AI_MODEL || MODEL, count: placements.length });
+}
+
+async function runBackendPlanner(input, env) {
+  if (!Array.isArray(input.available_objects) || !input.available_objects.length ||
+      !input.bounds || !Number.isInteger(input.max_new_objects)) {
+    return json({ error: "Missing bounds, available object catalog, or object limit." }, 400);
+  }
+  const b = input.bounds;
+  const allowed = new Set(input.available_objects.slice(0, 300).map(o => Number(o.object_id)));
+  const system = [
+    "You are Deco-AI, an expert Geometry Dash level decorator.",
+    "Design a deliberate composition with hierarchy, repeated motifs, readable gameplay space and negative space.",
+    "Use ONLY object_id values from the supplied editor object catalog. Never invent IDs.",
+    "Respect bounds. Return JSON with theme, rationale, placements, warnings.",
+    "Each placement uses object_id, x, y, rotation, scale, color (#RRGGBB), z_layer, group_ids.",
+    "Return JSON only."
+  ].join(" ");
+  const result = await env.AI.run(env.DECO_AI_MODEL || MODEL, {
+    messages: [
+      { role: "system", content: system },
+      { role: "user", content: JSON.stringify({
+        level_description: String(input.level_description || "").slice(0, 4000),
+        style: String(input.style || "modern glow").slice(0, 80),
+        difficulty: String(input.difficulty || "medium").slice(0, 40),
+        bounds: b, available_objects: input.available_objects.slice(0, 300),
+        existing_objects: Array.isArray(input.existing_objects) ? input.existing_objects.slice(0, 500) : [],
+        max_new_objects: Math.min(500, Math.max(1, input.max_new_objects))
+      }) }
+    ],
+    max_tokens: 4096,
+    temperature: 0.25
+  });
+  const raw = result?.response || result?.result?.response || result?.output || "";
+  const plan = parseModelJson(raw);
+  if (!Array.isArray(plan.placements)) throw new Error("AI response has no placements array");
+  const placements = plan.placements.filter(p => {
+    return p && allowed.has(Number(p.object_id)) &&
+      Number.isFinite(Number(p.x)) && Number.isFinite(Number(p.y)) &&
+      Number(p.x) >= b.min_x && Number(p.x) <= b.max_x &&
+      Number(p.y) >= b.min_y && Number(p.y) <= b.max_y;
+  }).slice(0, input.max_new_objects).map(p => ({
+    object_id: Number(p.object_id),
+    x: Number(p.x), y: Number(p.y),
+    rotation: clamp(p.rotation, -360, 360, 0),
+    scale: clamp(p.scale, 0.25, 4, 1),
+    color: /^#[0-9a-fA-F]{6}$/.test(p.color || "") ? p.color : "#FFFFFF",
+    z_layer: Number.isInteger(p.z_layer) ? Math.max(-10, Math.min(10, p.z_layer)) : 1,
+    group_ids: Array.isArray(p.group_ids) ? p.group_ids.filter(Number.isInteger).slice(0, 10) : []
+  }));
+  if (!placements.length) throw new Error("AI returned no valid catalog placements");
+  return json({
+    ok: true,
+    planner: "cloudflare-workers-ai",
+    format: "cheezyt.deco-plan.v1",
+    plan: {
+      theme: String(plan.theme || input.style || "AI decoration").slice(0, 80),
+      rationale: String(plan.rationale || "AI-generated layout").slice(0, 1000),
+      placements,
+      warnings: Array.isArray(plan.warnings) ? plan.warnings.map(String).slice(0, 20) : []
+    }
+  });
+}
+
 export default {
   async fetch(request, env) {
-    if (request.method === "OPTIONS") {
-      return new Response(null, { status: 204, headers: {
-        "Access-Control-Allow-Origin": "*",
-        "Access-Control-Allow-Methods": "POST, OPTIONS",
-        "Access-Control-Allow-Headers": "Content-Type, X-DecoAI-Key"
-      }});
-    }
-    if (request.method !== "POST") return json({ error: "POST required" }, 405);
-    if (!env.DECOAI_ACCESS_KEY || request.headers.get("X-DecoAI-Key") !== env.DECOAI_ACCESS_KEY) {
-      return json({ error: "Unauthorized. Configure the Worker access key." }, 401);
-    }
-
-    let input;
-    try { input = await request.json(); }
-    catch { return json({ error: "Request body must be JSON." }, 400); }
-
-    const b = input.bounds || {};
-    const bounds = {
-      minX: Number(b.minX), maxX: Number(b.maxX),
-      minY: Number(b.minY), maxY: Number(b.maxY)
-    };
-    if (!Object.values(bounds).every(Number.isFinite) ||
-        bounds.maxX - bounds.minX < 1 || bounds.maxY - bounds.minY < 1) {
-      return json({ error: "Invalid selected-area bounds." }, 400);
-    }
-
-    const system = [
-      "You are Deco-AI, an expert Geometry Dash 2.2 level decorator.",
-      "Design a cohesive, intentional decoration composition for the user's selected level section.",
-      "Use the supplied bounds and selected object positions as spatial context.",
-      "Do not place objects randomly. Build visual hierarchy: coherent framing, block-design structures,",
-      "balanced motifs, controlled negative space, repeated rhythm, and a clear focal point.",
-      "Avoid covering the gameplay path. Keep all placements within the selected bounds plus a small margin.",
-      "Use only these real vanilla Geometry Dash object IDs: 1, 939, 1020, 1021, 1764, 1765, 1766, 1767.",
-      "Choose scaleX and scaleY from 0.2 to 1.8, rotation from -360 to 360, RGB color values from 0 to 255.",
-      "Create between 20 and 100 placements depending on the area and density.",
-      "Return ONLY valid JSON: { \"placements\": [{ \"objectId\": 939, \"x\": 100, \"y\": 100, \"scaleX\": 1, \"scaleY\": 1, \"rotation\": 0, \"color\": [150,80,240] }] }.",
-      "No markdown, no explanations, no code fences."
-    ].join(" ");
-
-    const prompt = {
-      bounds,
-      selectedObjects: Array.isArray(input.selectedObjects) ? input.selectedObjects.slice(0, 180) : [],
-      requestedStyle: String(input.style || "AUTO").slice(0, 24),
-      visualReference: String(input.template || "AMETHYST").slice(0, 32),
-      density: String(input.density || "MED").slice(0, 12),
-      maxPlacements: MAX_PLACEMENTS
-    };
-
-    let result;
-    try {
-      result = await env.AI.run(MODEL, {
-        messages: [
-          { role: "system", content: system },
-          { role: "user", content: JSON.stringify(prompt) }
-        ],
-        max_tokens: 3500,
-        temperature: 0.45
+    const url = new URL(request.url);
+    if (request.method === "GET" && url.pathname === "/health") {
+      return json({
+        ok: true, service: "deco-ai-planner",
+        provider: "cloudflare-workers-ai",
+        configured: Boolean(env.AI && env.DECOAI_ACCESS_KEY),
+        model: env.DECO_AI_MODEL || MODEL
       });
-    } catch (error) {
-      return json({ error: "AI inference failed.", detail: String(error).slice(0, 300) }, 502);
+    }
+    if (request.method !== "POST" || !["/", "/v1/deco/plan"].includes(url.pathname)) {
+      return json({ error: "Not found" }, 404);
     }
 
-    let raw = typeof result === "string" ? result :
-      (result && (result.response || result.output || result.result));
-    if (typeof raw !== "string") raw = JSON.stringify(raw || result);
-    raw = raw.trim().replace(/^\x60{3}(?:json)?\s*/i, "").replace(/\s*\x60{3}$/i, "");
-    const first = raw.indexOf("{");
-    const last = raw.lastIndexOf("}");
-    if (first < 0 || last <= first) return json({ error: "Model did not return a JSON decoration plan." }, 502);
+    const isBackend = url.pathname === "/v1/deco/plan";
+    const expected = isBackend ? env.DECO_AI_SHARED_SECRET : env.DECOAI_ACCESS_KEY;
+    const supplied = isBackend
+      ? (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "")
+      : (request.headers.get("X-DecoAI-Key") || "");
+    if (!expected || !safeEqual(supplied, expected)) return json({ error: "Unauthorized" }, 401);
+    if (!env.AI) return json({ error: "Workers AI binding is missing" }, 503);
 
-    let plan;
-    try { plan = JSON.parse(raw.slice(first, last + 1)); }
-    catch { return json({ error: "Model returned malformed JSON." }, 502); }
-    if (!Array.isArray(plan.placements)) return json({ error: "Plan has no placements array." }, 502);
+    const length = Number(request.headers.get("content-length") || 0);
+    if (length > MAX_BODY_BYTES) return json({ error: "Request too large" }, 413);
+    let input;
+    try {
+      const raw = await request.text();
+      if (raw.length > MAX_BODY_BYTES) return json({ error: "Request too large" }, 413);
+      input = JSON.parse(raw);
+    } catch {
+      return json({ error: "Request body must be valid JSON." }, 400);
+    }
 
-    const margin = 100;
-    const placements = plan.placements.slice(0, MAX_PLACEMENTS).filter(p => {
-      return p && ALLOWED_IDS.has(Number(p.objectId)) &&
-        [p.x, p.y, p.scaleX, p.scaleY, p.rotation].every(v => Number.isFinite(Number(v))) &&
-        Number(p.x) >= bounds.minX - margin && Number(p.x) <= bounds.maxX + margin &&
-        Number(p.y) >= bounds.minY - margin && Number(p.y) <= bounds.maxY + margin;
-    }).map(p => ({
-      objectId: Number(p.objectId),
-      x: Number(p.x), y: Number(p.y),
-      scaleX: Math.max(0.15, Math.min(2.5, Number(p.scaleX))),
-      scaleY: Math.max(0.15, Math.min(2.5, Number(p.scaleY))),
-      rotation: Math.max(-360, Math.min(360, Number(p.rotation))),
-      color: Array.isArray(p.color) && p.color.length === 3
-        ? p.color.map(v => Math.max(0, Math.min(255, Math.round(Number(v) || 0))))
-        : [157, 82, 245]
-    }));
-    return json({ placements, model: MODEL, count: placements.length });
+    try {
+      return isBackend ? await runBackendPlanner(input, env) : await runEditorPlanner(input, env);
+    } catch (error) {
+      return json({
+        error: "AI planning failed.",
+        detail: String(error?.message || error).slice(0, 240)
+      }, 502);
+    }
   }
 };
