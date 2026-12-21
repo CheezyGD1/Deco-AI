@@ -6,6 +6,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <initializer_list>
 #include <random>
 #include <string>
 #include <vector>
@@ -137,7 +138,7 @@ namespace {
         g_lastBatch.emplace_back(object);
     }
 
-    static size_t generateLocalDecoration(EditorUI* editor, Bounds const& bounds, size_t selectedCount) {
+    static size_t generateLocalDecoration(EditorUI* editor, Bounds const& bounds) {
         if (!editor || !editor->m_editorLayer) return 0;
         removeLastBatch(editor);
 
@@ -371,7 +372,7 @@ class $modify(DecoAIEditorUI, EditorUI) {
             return;
         }
 
-        const auto placed = generateLocalDecoration(this, bounds, selectedCount);
+        const auto placed = generateLocalDecoration(this, bounds);
         if (!placed) {
             Notification::create("No decoration objects could be placed", NotificationIcon::Error)->show();
             return;
