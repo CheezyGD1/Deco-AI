@@ -1,6 +1,6 @@
 # AUTO DECO
 
-AUTO DECO is an **offline procedural decorator** for Geometry Dash 2.2091 and Geode 6.1.0.
+AUTO DECO v1.3.0 is an **offline procedural decorator** for Geometry Dash 2.2091 and Geode 6.1.0.
 
 ## Use it
 
@@ -20,7 +20,7 @@ AUTO DECO is an **offline procedural decorator** for Geometry Dash 2.2091 and Ge
 - Generated decorations are actual in-game objects, not a screenshot or pasted image.
 - The generator is deterministic for the same selected area and selection size, so pressing Generate again on the same selection produces a consistent arrangement.
 
-The generator uses structural framing, side details, a focal motif, and controlled interior accents. Review the result in-game and adjust it to suit your level; procedural generation cannot guarantee a rated or rate-worthy result.
+The generator now builds a restrained composition instead of scattering decorations across the selection: an aligned outer frame, a few structural ribs, one focal cluster, and a sparse grid of supporting accents. Low, Medium, and High change the grid spacing and frame rhythm; they do not multiply random objects. The layout is deterministic for the same selection. It is still procedural rather than AI and cannot guarantee a rated or rate-worthy result.
 
 ## Compatibility
 
