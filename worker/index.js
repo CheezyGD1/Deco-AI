@@ -46,11 +46,31 @@ async function runEditorPlanner(input, env) {
   const density = String(input.density || "MED").slice(0, 12);
   const style = String(input.style || "AUTO").slice(0, 24);
   const template = String(input.template || "AMETHYST").slice(0, 32);
+  const agent = String(input.agent || "ARCHITECT").toUpperCase().slice(0, 16);
+  const agentBrief = ({
+    ARCHITECT: "Act as the ARCHITECT: design the macro layout first, with clear framing, focal hierarchy, symmetry or intentional asymmetry, and open gameplay lanes.",
+    ARTIST: "Act as the ARTIST: create a cohesive visual theme, color rhythm, layered silhouettes, and memorable motifs without clutter.",
+    DETAILER: "Act as the DETAILER: add restrained accents, small repeating motifs, edge highlights, and finishing details while preserving negative space."
+  })[agent] || "Act as the ARCHITECT and prioritize a clear macro composition.";
+  const templateBrief = ({
+    AMETHYST: "Amethyst: deep violet base, purple crystal geometry, cyan highlights, elegant central focal motif.",
+    TECH: "Tech Grid: precise panel lines, circuit-like framing, cool blue/cyan accents, modular repetition.",
+    TEAL: "Teal Core: dark teal base, bright aqua structures, clean geometric rings and a strong central core.",
+    CLASSIC: "Classic: readable traditional Geometry Dash block framing, balanced color blocking, restrained glow.",
+    INFERNO: "Inferno: charcoal and ember palette, angular flame-like silhouettes, orange/red focal accents.",
+    ARCTIC: "Arctic: icy blue and white palette, crystalline framing, crisp open spaces and cool highlights.",
+    ORGANIC: "Organic: flowing natural silhouettes, leaf-like repetition, forest greens and warm natural accents.",
+    MONOCHROME: "Monochrome: grayscale contrast, bold silhouettes, disciplined value hierarchy and sparse accent color."
+  })[template] || "Use the requested style as a coherent visual reference.";
   const system = [
     "You are Deco-AI, an expert Geometry Dash 2.2 level decorator.",
     "Design a cohesive, intentional decoration composition for the selected level section.",
+    agentBrief,
+    templateBrief,
     "Use the supplied bounds and selected object positions as spatial context.",
     "Do not place objects randomly or spam repeated objects.",
+    "Distribute objects across the full usable width and height; never pile most placements around one coordinate.",
+    "Use distinct structural layers: broad framing, medium motifs, and sparse small accents. Vary spacing deliberately.",
     "Build visual hierarchy with coherent framing, block-design structures, balanced motifs, controlled negative space, repeated rhythm, and one clear focal point.",
     "Keep the gameplay path readable and avoid covering existing gameplay objects.",
     "Use ONLY these vanilla Geometry Dash object IDs: 1, 939, 1020, 1021, 1764, 1765, 1766, 1767. Never invent IDs.",
@@ -61,7 +81,7 @@ async function runEditorPlanner(input, env) {
     "No markdown or explanations."
   ].join(" ");
   const prompt = {
-    bounds, selectedObjects, style, template, density,
+    bounds, selectedObjects, style, template, density, agent,
     maxPlacements: MAX_PLACEMENTS
   };
 
@@ -80,7 +100,9 @@ async function runEditorPlanner(input, env) {
   if (!Array.isArray(plan.placements)) throw new Error("AI response has no placements array");
 
   const margin = 100;
-  const placements = plan.placements.slice(0, MAX_PLACEMENTS).filter(p =>
+  const minSpacing = density === "LOW" ? 30 : density === "HIGH" ? 12 : 20;
+  const accepted = [];
+  const candidates = plan.placements.slice(0, MAX_PLACEMENTS).filter(p =>
     p && ALLOWED_IDS.has(Number(p.objectId)) &&
     [p.x, p.y, p.scaleX, p.scaleY, p.rotation].every(v => Number.isFinite(Number(v))) &&
     Number(p.x) >= bounds.minX - margin && Number(p.x) <= bounds.maxX + margin &&
@@ -95,8 +117,16 @@ async function runEditorPlanner(input, env) {
       ? p.color.map(v => Math.round(clamp(v, 0, 255, 157)))
       : [157, 82, 245]
   }));
+  for (const p of candidates) {
+    const tooClose = accepted.some(q => {
+      const dx = q.x - p.x, dy = q.y - p.y;
+      return dx * dx + dy * dy < minSpacing * minSpacing;
+    });
+    if (!tooClose) accepted.push(p);
+  }
+  const placements = accepted;
   if (!placements.length) throw new Error("AI returned no valid Geometry Dash placements");
-  return json({ placements, model: env.DECO_AI_MODEL || MODEL, count: placements.length });
+  return json({ placements, model: env.DECO_AI_MODEL || MODEL, agent, template, count: placements.length });
 }
 
 async function runBackendPlanner(input, env) {
