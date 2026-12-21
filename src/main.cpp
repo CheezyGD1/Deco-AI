@@ -23,10 +23,13 @@ namespace {
     };
 
     enum class Style { Auto, Neon, Nature, Lava, Cosmic, Ice };
-    enum class Template { Amethyst, Tech, Teal, Classic };
+    enum class Template { Amethyst, Tech, Teal, Classic, Inferno, Arctic, Organic, Monochrome };
+    enum class Agent { Architect, Artist, Detailer };
     static Style g_style = Style::Auto;
     static Template g_template = Template::Amethyst;
     static int g_density = 1;
+    static Agent g_agent = Agent::Architect;
+    static CCLabelBMFont* g_agentLabel = nullptr;
     static CCLabelBMFont* g_styleLabel = nullptr;
     static CCLabelBMFont* g_templateLabel = nullptr;
     static CCLabelBMFont* g_densityLabel = nullptr;
@@ -59,12 +62,24 @@ namespace {
             case Template::Tech: return "TECH GRID";
             case Template::Teal: return "TEAL CORE";
             case Template::Classic: return "CLASSIC";
+            case Template::Inferno: return "INFERNO";
+            case Template::Arctic: return "ARCTIC";
+            case Template::Organic: return "ORGANIC";
+            case Template::Monochrome: return "MONOCHROME";
             default: return "AMETHYST";
         }
     }
 
     static const char* densityName() {
         return g_density == 0 ? "LOW" : g_density == 2 ? "HIGH" : "MED";
+    }
+
+    static const char* agentName() {
+        switch (g_agent) {
+            case Agent::Artist: return "ARTIST";
+            case Agent::Detailer: return "DETAILER";
+            default: return "ARCHITECT";
+        }
     }
 
     static Palette stylePalette() {
@@ -165,7 +180,7 @@ namespace {
         }
         return matjson::makeObject({
             {"bounds", matjson::makeObject({{"minX", bounds.minX}, {"maxX", bounds.maxX}, {"minY", bounds.minY}, {"maxY", bounds.maxY}})},
-            {"selectedObjects", objects}, {"style", styleName()}, {"template", templateName()}, {"density", densityName()},
+            {"selectedObjects", objects}, {"style", styleName()}, {"template", templateName()}, {"density", densityName()}, {"agent", agentName()},
             {"maxPlacements", static_cast<int>(kMaxPlacements)}
         });
     }
@@ -248,6 +263,18 @@ class $modify(DecoAIEditorUI, EditorUI) {
             }
         }
 
+        g_agentLabel = CCLabelBMFont::create("", "bigFont.fnt");
+        if (g_agentLabel) {
+            g_agentLabel->setScale(0.35f);
+            auto button = CCMenuItemSpriteExtra::create(g_agentLabel, this, menu_selector(DecoAIEditorUI::onAgent));
+            auto menu = CCMenu::create();
+            if (button && menu) {
+                menu->addChild(button);
+                menu->setPosition({ 90.f, 42.f });
+                tab->addChild(menu);
+            }
+        }
+
         g_styleLabel = CCLabelBMFont::create("", "bigFont.fnt");
         if (g_styleLabel) {
             g_styleLabel->setScale(0.39f);
@@ -255,7 +282,7 @@ class $modify(DecoAIEditorUI, EditorUI) {
             auto menu = CCMenu::create();
             if (button && menu) {
                 menu->addChild(button);
-                menu->setPosition({ 90.f, 62.f });
+                menu->setPosition({ 90.f, 64.f });
                 tab->addChild(menu);
             }
         }
@@ -267,7 +294,7 @@ class $modify(DecoAIEditorUI, EditorUI) {
             auto menu = CCMenu::create();
             if (button && menu) {
                 menu->addChild(button);
-                menu->setPosition({ 90.f, 40.f });
+                menu->setPosition({ 90.f, 22.f });
                 tab->addChild(menu);
             }
         }
@@ -284,21 +311,27 @@ class $modify(DecoAIEditorUI, EditorUI) {
             menu->setPosition({ 90.f, y });
             tab->addChild(menu);
         };
-        makeButton("GENERATE", 18.f, menu_selector(DecoAIEditorUI::onAutoDeco));
-        makeButton("UNDO", -4.f, menu_selector(DecoAIEditorUI::onUndoDeco));
+        makeButton("GENERATE", 0.f, menu_selector(DecoAIEditorUI::onAutoDeco));
+        makeButton("UNDO", -22.f, menu_selector(DecoAIEditorUI::onUndoDeco));
 
-        auto icon = CCLabelBMFont::create("AI", "bigFont.fnt");
+        auto icon = CCLabelBMFont::create("DA", "bigFont.fnt");
         if (icon) buildMode->createTab("cheez.gd.decoai/auto-deco", tab, icon, 14);
     }
 
     void updateOptionLabels() {
         if (g_templateLabel) g_templateLabel->setString((std::string("TEMPLATE: ") + templateName()).c_str());
+        if (g_agentLabel) g_agentLabel->setString((std::string("AI: ") + agentName()).c_str());
         if (g_styleLabel) g_styleLabel->setString((std::string("STYLE: ") + styleName()).c_str());
         if (g_densityLabel) g_densityLabel->setString((std::string("DENSITY: ") + densityName()).c_str());
     }
 
     void onTemplate(CCObject*) {
-        g_template = static_cast<Template>((static_cast<int>(g_template) + 1) % 4);
+        g_template = static_cast<Template>((static_cast<int>(g_template) + 1) % 8);
+        updateOptionLabels();
+    }
+
+    void onAgent(CCObject*) {
+        g_agent = static_cast<Agent>((static_cast<int>(g_agent) + 1) % 3);
         updateOptionLabels();
     }
 
@@ -328,7 +361,7 @@ class $modify(DecoAIEditorUI, EditorUI) {
         const auto endpoint = Mod::get()->getSettingValue<std::string>("worker-url");
         const auto accessKey = Mod::get()->getSettingValue<std::string>("access-key");
         if (endpoint.empty() || accessKey.empty()) {
-            Notification::create("Set Worker URL and access key in AUTO DECO settings", NotificationIcon::Error)->show();
+            Notification::create("Set Worker URL and access key in DECO AI settings", NotificationIcon::Error)->show();
             return;
         }
         auto payload = makeAIRequest(bounds, getSelectedObjects());
