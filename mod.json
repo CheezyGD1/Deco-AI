@@ -5,7 +5,7 @@
     "android": "2.2091"
   },
   "id": "cheez.gd.decoai",
-  "name": "AUTO DECO",
+  "name": "DECO AI",
   "version": "v1.5.1",
   "developer": "CheezyGD1",
   "description": "AI-powered Geometry Dash decorator using Cloudflare Workers AI and validated native object placement.",
