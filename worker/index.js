@@ -19,7 +19,7 @@ export default {
       }});
     }
     if (request.method !== "POST") return json({ error: "POST required" }, 405);
-    if (!env.DEC0AI_ACCESS_KEY || request.headers.get("X-DecoAI-Key") !== env.DEC0AI_ACCESS_KEY) {
+    if (!env.DECOAI_ACCESS_KEY || request.headers.get("X-DecoAI-Key") !== env.DECOAI_ACCESS_KEY) {
       return json({ error: "Unauthorized. Configure the Worker access key." }, 401);
     }
 
