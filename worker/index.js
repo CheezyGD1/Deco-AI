@@ -178,7 +178,7 @@ export default {
     }
 
     const isBackend = url.pathname === "/v1/deco/plan";
-    const expected = isBackend ? env.DECO_AI_SHARED_SECRET : env.DECOAI_ACCESS_KEY;
+    const expected = env.DECOAI_ACCESS_KEY;
     const supplied = isBackend
       ? (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "")
       : (request.headers.get("X-DecoAI-Key") || "");
