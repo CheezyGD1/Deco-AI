@@ -1,5 +1,7 @@
 #include <Geode/Geode.hpp>
 #include <Geode/modify/EditorUI.hpp>
+#include <Geode/utils/web.hpp>
+#include <Geode/utils/async.hpp>
 #include <alphalaneous.editortab_api/API.hpp>
 
 #include <algorithm>
@@ -7,6 +9,7 @@
 #include <cmath>
 #include <cstdint>
 #include <initializer_list>
+#include <limits>
 #include <random>
 #include <string>
 #include <vector>
@@ -138,112 +141,51 @@ namespace {
         g_lastBatch.emplace_back(object);
     }
 
-    static size_t generateLocalDecoration(EditorUI* editor, Bounds const& bounds) {
-        if (!editor || !editor->m_editorLayer) return 0;
+    static matjson::Value makeAIRequest(Bounds const& bounds, CCArray* selected) {
+        auto objects = matjson::Value::array();
+        if (selected) {
+            const auto count = std::min<unsigned int>(selected->count(), 180);
+            for (unsigned int i = 0; i < count; ++i) {
+                auto object = typeinfo_cast<GameObject*>(selected->objectAtIndex(i));
+                if (!object) continue;
+                const auto p = object->getPosition();
+                objects.push(matjson::makeObject({{"x", p.x}, {"y", p.y}}));
+            }
+        }
+        return matjson::makeObject({
+            {"bounds", matjson::makeObject({{"minX", bounds.minX}, {"maxX", bounds.maxX}, {"minY", bounds.minY}, {"maxY", bounds.maxY}})},
+            {"selectedObjects", objects}, {"style", styleName()}, {"template", templateName()}, {"density", densityName()},
+            {"maxPlacements", static_cast<int>(kMaxPlacements)}
+        });
+    }
+
+    static size_t applyAIPlan(EditorUI* editor, Bounds const& bounds, matjson::Value const& plan) {
+        if (!editor || !editor->m_editorLayer || !plan["placements"].isArray()) return 0;
         removeLastBatch(editor);
-
-        const float width = std::max(120.f, bounds.maxX - bounds.minX);
-        const float height = std::max(90.f, bounds.maxY - bounds.minY);
-        const float cx = (bounds.minX + bounds.maxX) * 0.5f;
-        const float cy = (bounds.minY + bounds.maxY) * 0.5f;
-        const float left = cx - width * 0.5f;
-        const float right = cx + width * 0.5f;
-        const float bottom = cy - height * 0.5f;
-        const float top = cy + height * 0.5f;
-        const float margin = std::clamp(std::min(width, height) * 0.14f, 20.f, 38.f);
-        const float inL = left + margin;
-        const float inR = right - margin;
-        const float inB = bottom + margin;
-        const float inT = top - margin;
-        const float inW = std::max(24.f, inR - inL);
-        const float inH = std::max(24.f, inT - inB);
-        const float step = g_density == 0 ? 104.f : g_density == 2 ? 64.f : 82.f;
-        const auto palette = stylePalette();
-        auto color = [&](size_t i) { return palette.colors[i % 4]; };
-
-        // All four presets are hand-arranged GD object compositions. No scatter placement.
-        // Their visual direction is based on the real editor references in templates/README.md.
-        for (float x = left + 12.f; x <= right - 12.f && g_lastBatch.size() < kMaxPlacements; x += step) {
-            addDecoration(editor, 1764, x, top + 10.f, 0.62f, 0.62f, 0.f, color(1));
-            addDecoration(editor, 1765, x, bottom - 10.f, 0.62f, 0.62f, 180.f, color(1));
-        }
-        for (float y = bottom + 12.f; y <= top - 12.f && g_lastBatch.size() < kMaxPlacements; y += step) {
-            addDecoration(editor, 1766, left - 10.f, y, 0.62f, 0.78f, 90.f, color(1));
-            addDecoration(editor, 1767, right + 10.f, y, 0.62f, 0.78f, -90.f, color(1));
-        }
-
-        switch (g_template) {
-            case Template::Amethyst: {
-                // Framed purple-glow look: one focal crystal/core and paired side ornaments.
-                const float scale = std::clamp(std::min(width, height) / 125.f, 0.78f, 1.3f);
-                addDecoration(editor, 1021, cx, cy, scale, scale, 0.f, color(3));
-                const float offset = std::min(inW * 0.30f, 112.f);
-                if (offset > 30.f) {
-                    addDecoration(editor, 1020, cx - offset, cy, 0.66f, 0.66f, 0.f, color(2));
-                    addDecoration(editor, 1020, cx + offset, cy, 0.66f, 0.66f, 0.f, color(2));
-                }
-                for (int i = 0; i < 4; ++i) {
-                    const float x = (i % 2) ? inR : inL;
-                    const float y = (i < 2) ? inT : inB;
-                    addDecoration(editor, 939, x, y, 0.48f, 0.48f, 45.f, color(2));
-                }
-                break;
+        auto entries = plan["placements"].asArray();
+        if (!entries) return 0;
+        for (auto const& entry : entries.unwrap()) {
+            if (g_lastBatch.size() >= kMaxPlacements) break;
+            const int objectID = entry["objectId"].as<int>().unwrapOr(-1);
+            if (std::find(kDecorationObjectIDs.begin(), kDecorationObjectIDs.end(), objectID) == kDecorationObjectIDs.end()) continue;
+            const float x = entry["x"].as<float>().unwrapOr(std::numeric_limits<float>::quiet_NaN());
+            const float y = entry["y"].as<float>().unwrapOr(std::numeric_limits<float>::quiet_NaN());
+            const float sx = entry["scaleX"].as<float>().unwrapOr(1.f);
+            const float sy = entry["scaleY"].as<float>().unwrapOr(1.f);
+            const float rotation = entry["rotation"].as<float>().unwrapOr(0.f);
+            if (!std::isfinite(x) || !std::isfinite(y) || !std::isfinite(sx) || !std::isfinite(sy) || !std::isfinite(rotation)) continue;
+            if (x < bounds.minX - 100.f || x > bounds.maxX + 100.f || y < bounds.minY - 100.f || y > bounds.maxY + 100.f) continue;
+            ccColor3B color{157, 82, 245};
+            auto rgb = entry["color"].asArray();
+            if (rgb && rgb.unwrap().size() == 3) {
+                const auto& c = rgb.unwrap();
+                color = ccColor3B{
+                    static_cast<GLubyte>(std::clamp<int>(c[0].as<int>().unwrapOr(157), 0, 255)),
+                    static_cast<GLubyte>(std::clamp<int>(c[1].as<int>().unwrapOr(82), 0, 255)),
+                    static_cast<GLubyte>(std::clamp<int>(c[2].as<int>().unwrapOr(245), 0, 255))
+                };
             }
-            case Template::Tech: {
-                // Repeated square-grid structure with aligned rails and node accents.
-                const int ribs = g_density == 0 ? 2 : g_density == 2 ? 5 : 3;
-                for (int i = 1; i <= ribs; ++i) {
-                    const float x = inL + inW * static_cast<float>(i) / (ribs + 1);
-                    addDecoration(editor, 1766, x, cy, 0.48f, 0.78f, 0.f, color(2));
-                    addDecoration(editor, 1767, x, cy + 18.f, 0.36f, 0.48f, 0.f, color(1));
-                }
-                for (int i = 1; i <= 2; ++i) {
-                    const float y = inB + inH * static_cast<float>(i) / 3.f;
-                    addDecoration(editor, 1764, cx, y, 0.5f, 0.5f, 90.f, color(1));
-                }
-                addDecoration(editor, 1021, cx, cy, 0.82f, 0.82f, 0.f, color(3));
-                break;
-            }
-            case Template::Teal: {
-                // Teal mechanical look: twin rails, central hub, balanced side nodes.
-                const float railY = std::min(inH * 0.28f, 46.f);
-                for (float sign : { -1.f, 1.f }) {
-                    const float y = cy + sign * railY;
-                    for (float x = inL; x <= inR; x += step) {
-                        addDecoration(editor, 1764, x, y, 0.46f, 0.46f, 0.f, color(1));
-                    }
-                }
-                addDecoration(editor, 1021, cx, cy, 0.95f, 0.95f, 0.f, color(3));
-                addDecoration(editor, 1020, inL + inW * 0.18f, cy, 0.58f, 0.58f, 0.f, color(2));
-                addDecoration(editor, 1020, inR - inW * 0.18f, cy, 0.58f, 0.58f, 0.f, color(2));
-                break;
-            }
-            case Template::Classic: {
-                // Clean block-design frame: corner brackets and a restrained center marker.
-                const float xInset = std::min(inW * 0.18f, 58.f);
-                const float yInset = std::min(inH * 0.18f, 42.f);
-                for (float sign : { -1.f, 1.f }) {
-                    addDecoration(editor, 1766, cx + sign * (inW * 0.5f - xInset), cy, 0.54f, 0.88f, 0.f, color(2));
-                    addDecoration(editor, 1764, cx, cy + sign * (inH * 0.5f - yInset), 0.54f, 0.54f, 90.f, color(1));
-                }
-                addDecoration(editor, 939, cx, cy, 0.72f, 0.72f, 0.f, color(3));
-                break;
-            }
-        }
-
-        // Sparse supporting details are placed on a fixed grid and kept away from the focal point.
-        const int columns = g_density == 0 ? 2 : g_density == 2 ? 5 : 3;
-        const int rows = g_density == 0 ? 2 : g_density == 2 ? 4 : 3;
-        for (int row = 0; row < rows && g_lastBatch.size() < kMaxPlacements; ++row) {
-            for (int col = 0; col < columns && g_lastBatch.size() < kMaxPlacements; ++col) {
-                if (row == rows / 2 && col == columns / 2) continue;
-                const float x = inL + inW * (static_cast<float>(col) + 0.5f) / columns;
-                const float y = inB + inH * (static_cast<float>(row) + 0.5f) / rows;
-                const bool accent = ((row + col) % 2) == 0;
-                addDecoration(editor, accent ? 939 : 1, x, y,
-                    accent ? 0.46f : 0.34f, accent ? 0.46f : 0.34f,
-                    0.f, color(accent ? 2 : 1));
-            }
+            addDecoration(editor, objectID, x, y, std::clamp(sx, 0.15f, 2.5f), std::clamp(sy, 0.15f, 2.5f), std::clamp(rotation, -360.f, 360.f), color);
         }
         return g_lastBatch.size();
     }
@@ -372,16 +314,37 @@ class $modify(DecoAIEditorUI, EditorUI) {
             return;
         }
 
-        const auto placed = generateLocalDecoration(this, bounds);
-        if (!placed) {
-            Notification::create("No decoration objects could be placed", NotificationIcon::Error)->show();
+        const auto endpoint = Mod::get()->getSettingValue<std::string>("worker-url");
+        const auto accessKey = Mod::get()->getSettingValue<std::string>("access-key");
+        if (endpoint.empty() || accessKey.empty()) {
+            Notification::create("Set Worker URL and access key in AUTO DECO settings", NotificationIcon::Error)->show();
             return;
         }
-
-        Notification::create(
-            fmt::format("AUTO DECO placed {} objects locally", placed),
-            NotificationIcon::Success
-        )->show();
+        auto payload = makeAIRequest(bounds, getSelectedObjects());
+        auto request = web::WebRequest()
+            .header("Content-Type", "application/json")
+            .header("X-DecoAI-Key", accessKey)
+            .bodyJSON(payload)
+            .timeout(asp::Duration::fromSecs(90));
+        Notification::create("AI is designing your decoration...", NotificationIcon::Info)->show();
+        async::spawn(request.post(endpoint), [this, bounds](web::WebResponse response) {
+            if (!response.ok()) {
+                Notification::create(fmt::format("AI request failed (HTTP {})", response.code()), NotificationIcon::Error)->show();
+                log::warn("Deco-AI worker error: {}", response.string().unwrapOr("No response body"));
+                return;
+            }
+            auto parsed = response.json();
+            if (!parsed) {
+                Notification::create("AI returned invalid JSON", NotificationIcon::Error)->show();
+                return;
+            }
+            const auto placed = applyAIPlan(this, bounds, parsed.unwrap());
+            if (!placed) {
+                Notification::create("AI returned no valid GD placements", NotificationIcon::Error)->show();
+                return;
+            }
+            Notification::create(fmt::format("AI designed and placed {} GD objects", placed), NotificationIcon::Success)->show();
+        });
     }
 
     void onUndoDeco(CCObject*) {
