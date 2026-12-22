@@ -373,8 +373,9 @@ class $modify(DecoAIEditorUI, EditorUI) {
         Notification::create("AI is designing your decoration...", NotificationIcon::Info)->show();
         async::spawn(request.post(endpoint), [this, bounds](web::WebResponse response) {
             if (!response.ok()) {
-                Notification::create(fmt::format("AI request failed (HTTP {})", response.code()), NotificationIcon::Error)->show();
-                log::warn("Deco-AI worker error: {}", response.string().unwrapOr("No response body"));
+                auto errorBody = response.string().unwrapOr("No response body");
+                log::warn("Deco-AI worker error: {}", errorBody);
+                Notification::create(fmt::format("AI HTTP {}: {}", response.code(), errorBody.substr(0, 110)), NotificationIcon::Error)->show();
                 return;
             }
             auto parsed = response.json();
