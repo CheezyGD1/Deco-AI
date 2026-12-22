@@ -14,21 +14,19 @@ AUTO DECO is an AI-powered Geometry Dash 2.2091 / Geode 6.1.0 decorator.
 
 This is a model-backed planner, not a hard-coded random layout generator. If the Worker or model request fails, generation stops rather than pretending a procedural fallback is AI.
 
-## Connect to the shared Worker
+## Use the shared public AI service
 
-The project is preconfigured with the shared CheezyT Worker URL:
+The mod is preconfigured with the shared CheezyT Worker URL:
 
 ```
 https://cheezyt-deco-ai.reynardabeyie98.workers.dev
 ```
 
-1. Install the DECO AI mod.
-2. Open Geode's DECO AI settings in Geometry Dash.
-3. The **AI Worker URL** is prefilled. Keep that URL.
-4. Enter the private **Worker Access Key** supplied by the project owner.
-5. Select a section in the editor and press GENERATE.
+1. Install DECO AI.
+2. Select a section in the Geometry Dash editor.
+3. Open the DA panel and press GENERATE.
 
-The Worker access key is separate from a Cloudflare account API token. Never paste your Cloudflare account token into the mod or publish the Worker access key.
+**No personal key or Cloudflare account is required.** The mod sends requests to the public planner endpoint. The private Worker secret stays on the server and is used only for trusted server-to-server requests. The public mod endpoint has a per-IP rate limit.
 
 ## Deploy your own Worker
 
@@ -40,7 +38,7 @@ npx wrangler secret put DECOAI_ACCESS_KEY
 npx wrangler deploy
 ```
 
-Then set the resulting Worker URL and the same secret in the Geode settings.
+The public mod endpoint does not need a client key. Keep the private secret only for trusted server-to-server calls.
 
 ## Validation and limitations
 
