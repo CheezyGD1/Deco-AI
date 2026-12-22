@@ -199,7 +199,7 @@ export default {
       return json({
         ok: true, service: "deco-ai-planner",
         provider: "cloudflare-workers-ai",
-        configured: Boolean(env.AI && env.DECOAI_ACCESS_KEY),
+        configured: Boolean(env.AI),
         model: env.DECO_AI_MODEL || MODEL
       });
     }
@@ -208,12 +208,22 @@ export default {
     }
 
     const isBackend = url.pathname === "/v1/deco/plan";
-    const expected = env.DECOAI_ACCESS_KEY;
-    const supplied = isBackend
-      ? (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "")
-      : (request.headers.get("X-DecoAI-Key") || "");
-    if (!expected || !safeEqual(supplied, expected)) return json({ error: "Unauthorized" }, 401);
+    // The public game-mod route is keyless. Keep the server-to-server CheezyT
+    // route protected by the private secret; never ship that secret in a mod.
+    if (isBackend) {
+      const expected = env.DECOAI_ACCESS_KEY;
+      const supplied = (request.headers.get("authorization") || "").replace(/^Bearer\\s+/i, "");
+      if (!expected || !safeEqual(supplied, expected)) return json({ error: "Unauthorized" }, 401);
+    }
     if (!env.AI) return json({ error: "Workers AI binding is missing" }, 503);
+
+    // Approximate per-IP guard for the public endpoint. Cloudflare's rate-limit
+    // counters are regional and shared mobile IPs can share this allowance.
+    if (!isBackend && env.PUBLIC_LIMITER) {
+      const ip = request.headers.get("cf-connecting-ip") || "unknown";
+      const { success } = await env.PUBLIC_LIMITER.limit({ key: ip });
+      if (!success) return json({ error: "Rate limit reached. Please wait a minute and try again." }, 429);
+    }
 
     const length = Number(request.headers.get("content-length") || 0);
     if (length > MAX_BODY_BYTES) return json({ error: "Request too large" }, 413);
