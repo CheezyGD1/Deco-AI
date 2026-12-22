@@ -5,10 +5,10 @@
     "android": "2.2091"
   },
   "id": "cheez.gd.decoai",
-  "name": "AUTO DECO",
-  "version": "v1.5.0",
+  "name": "DECO AI",
+  "version": "v1.6.0",
   "developer": "CheezyGD1",
-  "description": "AI-powered Geometry Dash decorator using a Cloudflare Workers AI planner and validated native object placement.",
+  "description": "AI-powered Geometry Dash decorator using Cloudflare Workers AI and validated native object placement.",
   "dependencies": {
     "alphalaneous.editortab_api": ">=3.0.3",
     "geode.node-ids": ">=1.20.0"
@@ -16,20 +16,14 @@
   "settings": {
     "ai-title": {
       "type": "title",
-      "name": "AI Decoration Planner",
-      "description": "Connect your own free Cloudflare Worker. The Cloudflare account credential stays on the Worker, not in the mod."
+      "name": "Deco AI Planner",
+      "description": "Choose a specialist AI role and visual template. The shared AI service works without a personal key."
     },
     "worker-url": {
       "type": "string",
       "name": "AI Worker URL",
-      "description": "Your deployed Deco-AI Worker URL.",
-      "default": ""
-    },
-    "access-key": {
-      "type": "string",
-      "name": "Worker Access Key",
-      "description": "The shared secret configured as DECOAI_ACCESS_KEY in your Worker. This is not your Cloudflare API token.",
-      "default": ""
+      "description": "Cloudflare Worker endpoint. The CheezyT planner URL is prefilled.",
+      "default": "https://cheezyt-deco-ai.reynardabeyie98.workers.dev"
     }
   }
 }

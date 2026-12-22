@@ -2,7 +2,6 @@
 #include <Geode/modify/EditorUI.hpp>
 #include <Geode/utils/web.hpp>
 #include <Geode/utils/async.hpp>
-#include <alphalaneous.editortab_api/API.hpp>
 
 #include <algorithm>
 #include <array>
@@ -23,10 +22,13 @@ namespace {
     };
 
     enum class Style { Auto, Neon, Nature, Lava, Cosmic, Ice };
-    enum class Template { Amethyst, Tech, Teal, Classic };
+    enum class Template { Amethyst, Tech, Teal, Classic, Inferno, Arctic, Organic, Monochrome };
+    enum class Agent { Architect, Artist, Detailer };
     static Style g_style = Style::Auto;
     static Template g_template = Template::Amethyst;
     static int g_density = 1;
+    static Agent g_agent = Agent::Architect;
+    static CCLabelBMFont* g_agentLabel = nullptr;
     static CCLabelBMFont* g_styleLabel = nullptr;
     static CCLabelBMFont* g_templateLabel = nullptr;
     static CCLabelBMFont* g_densityLabel = nullptr;
@@ -59,12 +61,24 @@ namespace {
             case Template::Tech: return "TECH GRID";
             case Template::Teal: return "TEAL CORE";
             case Template::Classic: return "CLASSIC";
+            case Template::Inferno: return "INFERNO";
+            case Template::Arctic: return "ARCTIC";
+            case Template::Organic: return "ORGANIC";
+            case Template::Monochrome: return "MONOCHROME";
             default: return "AMETHYST";
         }
     }
 
     static const char* densityName() {
         return g_density == 0 ? "LOW" : g_density == 2 ? "HIGH" : "MED";
+    }
+
+    static const char* agentName() {
+        switch (g_agent) {
+            case Agent::Artist: return "ARTIST";
+            case Agent::Detailer: return "DETAILER";
+            default: return "ARCHITECT";
+        }
     }
 
     static Palette stylePalette() {
@@ -105,7 +119,18 @@ namespace {
                 out.maxY = std::max(out.maxY, p.y);
             }
         }
-        return !first;
+        if (first) return false;
+        // A vertical or horizontal selection can have a zero-width/height AABB.
+        // Expand only that axis so the Worker accepts narrow selected sections.
+        if (out.maxX - out.minX < 1.f) {
+            out.minX -= 50.f;
+            out.maxX += 50.f;
+        }
+        if (out.maxY - out.minY < 1.f) {
+            out.minY -= 50.f;
+            out.maxY += 50.f;
+        }
+        return true;
     }
 
     static void removeLastBatch(EditorUI* editor) {
@@ -154,7 +179,7 @@ namespace {
         }
         return matjson::makeObject({
             {"bounds", matjson::makeObject({{"minX", bounds.minX}, {"maxX", bounds.maxX}, {"minY", bounds.minY}, {"maxY", bounds.maxY}})},
-            {"selectedObjects", objects}, {"style", styleName()}, {"template", templateName()}, {"density", densityName()},
+            {"selectedObjects", objects}, {"style", styleName()}, {"template", templateName()}, {"density", densityName()}, {"agent", agentName()},
             {"maxPlacements", static_cast<int>(kMaxPlacements)}
         });
     }
@@ -192,13 +217,10 @@ namespace {
 }
 
 class $modify(DecoAIEditorUI, EditorUI) {
-    static void onModify(auto& self) {
-        static auto listener = alpha::editor_tabs::AllTabsInitializedEvent().listen([] {
-            if (g_editor) static_cast<DecoAIEditorUI*>(g_editor)->addDecoAITab();
-        });
-        (void)listener;
-        (void)self;
-    }
+    struct Fields {
+        CCLayerColor* m_decoPanel = nullptr;
+        CCMenuItemSpriteExtra* m_decoButton = nullptr;
+    };
 
     static EditorUI* g_editor;
 
@@ -206,63 +228,139 @@ class $modify(DecoAIEditorUI, EditorUI) {
         if (!EditorUI::init(layer)) return false;
         g_editor = this;
         g_lastBatch.clear();
-        addDecoAITab();
+        createDecoButton();
+        createDecoPanel();
         return true;
     }
 
-    void addDecoAITab() {
-        auto buildMode = alpha::editor_tabs::getMode(alpha::editor_tabs::Build);
-        if (!buildMode || buildMode->getTab("cheez.gd.decoai/auto-deco")) return;
+    void createDecoButton() {
+        // The editor's music button sits in the upper-left control cluster.
+        // Place DECO AI immediately beside it rather than creating another editor tab.
+        auto label = CCLabelBMFont::create("DA", "bigFont.fnt");
+        if (!label) return;
+        label->setScale(0.52f);
+        m_fields->m_decoButton = CCMenuItemSpriteExtra::create(
+            label, this, menu_selector(DecoAIEditorUI::onToggleDecoPanel)
+        );
+        auto menu = CCMenu::create();
+        if (!m_fields->m_decoButton || !menu) return;
+        menu->addChild(m_fields->m_decoButton);
+        auto size = CCDirector::sharedDirector()->getWinSize();
+        menu->setPosition({ size.width * 0.125f, size.height * 0.81f });
+        addChild(menu, 1000);
+    }
 
-        auto tab = alpha::editor_tabs::EditorTab::create();
-        if (!tab) return;
-        tab->setItemless(true);
+    void addPanelCard(float y, float h, ccColor4B color) {
+        auto card = CCLayerColor::create(color, 356.f, h);
+        if (!card) return;
+        card->setPosition({22.f, y});
+        m_fields->m_decoPanel->addChild(card, 1);
+    }
 
-        auto title = CCLabelBMFont::create("AUTO DECO", "bigFont.fnt");
-        if (title) {
-            title->setScale(0.43f);
-            title->setPosition({ 90.f, 105.f });
-            tab->addChild(title);
+    void addPanelOption(char const* title, CCLabelBMFont*& value, float y, SEL_MenuHandler handler) {
+        addPanelCard(y - 12.f, 42.f, {48, 35, 78, 255});
+        auto titleLabel = CCLabelBMFont::create(title, "bigFont.fnt");
+        if (titleLabel) {
+            titleLabel->setAnchorPoint({0.f, 0.5f});
+            titleLabel->setScale(0.34f);
+            titleLabel->setPosition({38.f, y + 3.f});
+            m_fields->m_decoPanel->addChild(titleLabel, 3);
+        }
+        value = CCLabelBMFont::create("", "bigFont.fnt");
+        if (!value) return;
+        value->setScale(0.39f);
+        auto button = CCMenuItemSpriteExtra::create(value, this, handler);
+        auto menu = CCMenu::create();
+        if (!button || !menu) return;
+        menu->addChild(button);
+        menu->setPosition({245.f, y + 3.f});
+        m_fields->m_decoPanel->addChild(menu, 4);
+    }
+
+    void createDecoPanel() {
+        auto size = CCDirector::sharedDirector()->getWinSize();
+        const float panelW = std::min(410.f, size.width - 24.f);
+        const float panelH = std::min(390.f, size.height - 24.f);
+        m_fields->m_decoPanel = CCLayerColor::create({ 13, 9, 31, 250 }, panelW, panelH);
+        if (!m_fields->m_decoPanel) return;
+        m_fields->m_decoPanel->setPosition({ (size.width - panelW) / 2.f, (size.height - panelH) / 2.f });
+        m_fields->m_decoPanel->setZOrder(1001);
+        addChild(m_fields->m_decoPanel);
+
+        // Purple frame and inset give the panel a real app-like surface.
+        auto frame = CCLayerColor::create({ 111, 55, 184, 255 }, panelW, panelH);
+        if (frame) {
+            frame->setPosition({0.f, 0.f});
+            m_fields->m_decoPanel->addChild(frame, -1);
+        }
+        auto inset = CCLayerColor::create({ 20, 13, 43, 255 }, panelW - 4.f, panelH - 4.f);
+        if (inset) {
+            inset->setPosition({2.f, 2.f});
+            m_fields->m_decoPanel->addChild(inset, 0);
         }
 
-        g_templateLabel = CCLabelBMFont::create("", "bigFont.fnt");
-        if (g_templateLabel) {
-            g_templateLabel->setScale(0.36f);
-            auto button = CCMenuItemSpriteExtra::create(g_templateLabel, this, menu_selector(DecoAIEditorUI::onTemplate));
+        auto header = CCLayerColor::create({ 57, 29, 101, 255 }, panelW - 4.f, 76.f);
+        if (header) {
+            header->setPosition({2.f, panelH - 78.f});
+            m_fields->m_decoPanel->addChild(header, 2);
+        }
+        auto heading = CCLabelBMFont::create("DECO AI", "bigFont.fnt");
+        if (heading) {
+            heading->setScale(0.78f);
+            heading->setAnchorPoint({0.f, 0.5f});
+            heading->setPosition({22.f, panelH - 31.f});
+            m_fields->m_decoPanel->addChild(heading, 3);
+        }
+        auto subtitle = CCLabelBMFont::create("AI-POWERED LEVEL DECORATOR", "bigFont.fnt");
+        if (subtitle) {
+            subtitle->setScale(0.30f);
+            subtitle->setAnchorPoint({0.f, 0.5f});
+            subtitle->setPosition({24.f, panelH - 55.f});
+            m_fields->m_decoPanel->addChild(subtitle, 3);
+        }
+
+        auto closeLabel = CCLabelBMFont::create("X", "bigFont.fnt");
+        if (closeLabel) {
+            closeLabel->setScale(0.58f);
+            auto close = CCMenuItemSpriteExtra::create(closeLabel, this, menu_selector(DecoAIEditorUI::onToggleDecoPanel));
             auto menu = CCMenu::create();
-            if (button && menu) {
-                menu->addChild(button);
-                menu->setPosition({ 90.f, 84.f });
-                tab->addChild(menu);
+            if (close && menu) {
+                menu->addChild(close);
+                menu->setPosition({panelW - 25.f, panelH - 28.f});
+                m_fields->m_decoPanel->addChild(menu, 5);
             }
         }
 
-        g_styleLabel = CCLabelBMFont::create("", "bigFont.fnt");
-        if (g_styleLabel) {
-            g_styleLabel->setScale(0.39f);
-            auto button = CCMenuItemSpriteExtra::create(g_styleLabel, this, menu_selector(DecoAIEditorUI::onStyle));
-            auto menu = CCMenu::create();
-            if (button && menu) {
-                menu->addChild(button);
-                menu->setPosition({ 90.f, 62.f });
-                tab->addChild(menu);
+        const float left = 22.f;
+        auto section = CCLabelBMFont::create("DESIGN YOUR DECORATION", "bigFont.fnt");
+        if (section) {
+            section->setScale(0.36f);
+            section->setAnchorPoint({0.f, 0.5f});
+            section->setPosition({left, panelH - 100.f});
+            m_fields->m_decoPanel->addChild(section, 3);
+        }
+
+        addPanelOption("AI SPECIALIST", g_agentLabel, panelH - 137.f, menu_selector(DecoAIEditorUI::onAgent));
+        addPanelOption("VISUAL TEMPLATE", g_templateLabel, panelH - 188.f, menu_selector(DecoAIEditorUI::onTemplate));
+        addPanelOption("COLOR STYLE", g_styleLabel, panelH - 239.f, menu_selector(DecoAIEditorUI::onStyle));
+        addPanelOption("DETAIL DENSITY", g_densityLabel, panelH - 290.f, menu_selector(DecoAIEditorUI::onDensity));
+
+        // Four palette chips preview the active theme at a glance.
+        auto palette = stylePalette();
+        for (int i = 0; i < 4; ++i) {
+            auto chip = CCLayerColor::create({palette.colors[i].r, palette.colors[i].g, palette.colors[i].b, 255}, 22.f, 10.f);
+            if (chip) {
+                chip->setPosition({panelW - 125.f + i * 25.f, 13.f});
+                m_fields->m_decoPanel->addChild(chip, 3);
             }
         }
 
-        g_densityLabel = CCLabelBMFont::create("", "bigFont.fnt");
-        if (g_densityLabel) {
-            g_densityLabel->setScale(0.39f);
-            auto button = CCMenuItemSpriteExtra::create(g_densityLabel, this, menu_selector(DecoAIEditorUI::onDensity));
-            auto menu = CCMenu::create();
-            if (button && menu) {
-                menu->addChild(button);
-                menu->setPosition({ 90.f, 40.f });
-                tab->addChild(menu);
+        auto makeAction = [&](char const* text, float y, ccColor4B color, SEL_MenuHandler handler, float width) {
+            auto bg = CCLayerColor::create(color, width, 38.f);
+            if (bg) {
+                bg->setPosition({(panelW - width) / 2.f, y - 19.f});
+                m_fields->m_decoPanel->addChild(bg, 2);
             }
-        }
-
-        updateOptionLabels();
-        auto makeButton = [&](char const* text, float y, SEL_MenuHandler handler) {
             auto label = CCLabelBMFont::create(text, "bigFont.fnt");
             if (!label) return;
             label->setScale(0.43f);
@@ -270,24 +368,33 @@ class $modify(DecoAIEditorUI, EditorUI) {
             auto menu = CCMenu::create();
             if (!button || !menu) return;
             menu->addChild(button);
-            menu->setPosition({ 90.f, y });
-            tab->addChild(menu);
+            menu->setPosition({panelW / 2.f, y});
+            m_fields->m_decoPanel->addChild(menu, 4);
         };
-        makeButton("GENERATE", 18.f, menu_selector(DecoAIEditorUI::onAutoDeco));
-        makeButton("UNDO", -4.f, menu_selector(DecoAIEditorUI::onUndoDeco));
+        makeAction("GENERATE DECORATION", 69.f, {112, 54, 184, 255}, menu_selector(DecoAIEditorUI::onAutoDeco), panelW - 44.f);
+        makeAction("UNDO LAST GENERATION", 25.f, {55, 45, 76, 255}, menu_selector(DecoAIEditorUI::onUndoDeco), panelW - 44.f);
 
-        auto icon = CCLabelBMFont::create("AD", "bigFont.fnt");
-        if (icon) buildMode->createTab("cheez.gd.decoai/auto-deco", tab, icon, 14);
+        updateOptionLabels();
+        m_fields->m_decoPanel->setVisible(false);
+    }
+    void onToggleDecoPanel(CCObject*) {
+        if (m_fields->m_decoPanel) m_fields->m_decoPanel->setVisible(!m_fields->m_decoPanel->isVisible());
     }
 
     void updateOptionLabels() {
         if (g_templateLabel) g_templateLabel->setString((std::string("TEMPLATE: ") + templateName()).c_str());
+        if (g_agentLabel) g_agentLabel->setString((std::string("AI ROLE: ") + agentName()).c_str());
         if (g_styleLabel) g_styleLabel->setString((std::string("STYLE: ") + styleName()).c_str());
         if (g_densityLabel) g_densityLabel->setString((std::string("DENSITY: ") + densityName()).c_str());
     }
 
     void onTemplate(CCObject*) {
-        g_template = static_cast<Template>((static_cast<int>(g_template) + 1) % 4);
+        g_template = static_cast<Template>((static_cast<int>(g_template) + 1) % 8);
+        updateOptionLabels();
+    }
+
+    void onAgent(CCObject*) {
+        g_agent = static_cast<Agent>((static_cast<int>(g_agent) + 1) % 3);
         updateOptionLabels();
     }
 
@@ -315,22 +422,21 @@ class $modify(DecoAIEditorUI, EditorUI) {
         }
 
         const auto endpoint = Mod::get()->getSettingValue<std::string>("worker-url");
-        const auto accessKey = Mod::get()->getSettingValue<std::string>("access-key");
-        if (endpoint.empty() || accessKey.empty()) {
-            Notification::create("Set Worker URL and access key in AUTO DECO settings", NotificationIcon::Error)->show();
+        if (endpoint.empty()) {
+            Notification::create("Set the AI Worker URL in DECO AI settings", NotificationIcon::Error)->show();
             return;
         }
         auto payload = makeAIRequest(bounds, getSelectedObjects());
         auto request = web::WebRequest()
             .header("Content-Type", "application/json")
-            .header("X-DecoAI-Key", accessKey)
             .bodyJSON(payload)
             .timeout(asp::Duration::fromSecs(90));
         Notification::create("AI is designing your decoration...", NotificationIcon::Info)->show();
         async::spawn(request.post(endpoint), [this, bounds](web::WebResponse response) {
             if (!response.ok()) {
-                Notification::create(fmt::format("AI request failed (HTTP {})", response.code()), NotificationIcon::Error)->show();
-                log::warn("Deco-AI worker error: {}", response.string().unwrapOr("No response body"));
+                auto errorBody = response.string().unwrapOr("No response body");
+                log::warn("Deco-AI worker error: {}", errorBody);
+                Notification::create(fmt::format("AI HTTP {}: {}", response.code(), errorBody.substr(0, 110)), NotificationIcon::Error)->show();
                 return;
             }
             auto parsed = response.json();
@@ -356,5 +462,4 @@ class $modify(DecoAIEditorUI, EditorUI) {
         Notification::create("Generated decoration removed", NotificationIcon::Success)->show();
     }
 };
-
 EditorUI* DecoAIEditorUI::g_editor = nullptr;

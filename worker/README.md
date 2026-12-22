@@ -1,26 +1,37 @@
 # Deploying the Deco-AI Worker
 
-This Worker is the actual model-backed decoration planner used by the Geode mod.
+This is the model-backed planner called directly by the AUTO DECO Geode mod. It returns a structured plan that the mod validates and turns into real Geometry Dash editor objects.
 
-## Deploy with Wrangler
+## Shared Cloudflare Worker
+
+The project is configured to use:
+
+```
+https://cheezyt-deco-ai.reynardabeyie98.workers.dev
+```
+
+The Geode mod sends `POST /` with an `X-DecoAI-Key` header. The Worker checks the secret `DECOAI_ACCESS_KEY`, invokes Workers AI, and returns real object placements in the format expected by `src/main.cpp`.
+
+## Deploy your own copy
 
 From this directory:
 
 ```sh
+npx wrangler login
 npx wrangler secret put DECOAI_ACCESS_KEY
 npx wrangler deploy
 ```
 
-When prompted for `DECOAI_ACCESS_KEY`, enter a long random value. Use that exact value in the mod's **Worker Access Key** setting. Do not use your Cloudflare account API token as this value.
+Enter a long random value when prompted, then enter the same value in the Geode setting **Worker Access Key**. Do not use your Cloudflare account API token as this value.
 
-The `wrangler.toml` file declares the Workers AI binding as `AI`. If you deploy through the Cloudflare dashboard instead, make sure the Worker has a Workers AI binding named `AI` and add the secret `DECOAI_ACCESS_KEY`.
-
-After deployment, copy the Worker URL into the AUTO DECO Geode setting **AI Worker URL**.
+The `wrangler.toml` declares the Workers AI binding named `AI`. If deploying through the Cloudflare dashboard, add that binding and the `DECOAI_ACCESS_KEY` secret.
 
 ## Model and free usage
 
-The Worker calls `@cf/zai-org/glm-4.7-flash`. Cloudflare's free Workers AI allocation is currently 10,000 Neurons per day; availability and quotas can change. Requests stop working if the account reaches its free allocation until the quota resets.
+The Worker uses `@cf/zai-org/glm-4.7-flash` through Cloudflare Workers AI. Availability, pricing, and free allocations can change; check your Cloudflare dashboard for the current account quota.
 
-## Request contract
+## Request and response
 
-The mod sends selected-area bounds, up to 180 selected object positions, and style/template/density preferences. The Worker returns a validated `placements` array. It never receives or stores the user's Cloudflare account token.
+The mod sends selected-area bounds, up to 180 selected object positions, and style/template/density preferences. The Worker returns a `placements` array containing vanilla Geometry Dash object IDs, positions, scales, rotations, and RGB colors.
+
+The Worker never receives or stores your Cloudflare account API token. The access key is a separate secret used only to protect your planner endpoint.
