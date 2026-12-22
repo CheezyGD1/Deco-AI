@@ -217,8 +217,10 @@ namespace {
 }
 
 class $modify(DecoAIEditorUI, EditorUI) {
-    CCLayerColor* m_decoPanel = nullptr;
-    CCMenuItemSpriteExtra* m_decoButton = nullptr;
+    struct Fields {
+        CCLayerColor* m_decoPanel = nullptr;
+        CCMenuItemSpriteExtra* m_decoButton = nullptr;
+    };
 
     static EditorUI* g_editor;
 
@@ -237,12 +239,12 @@ class $modify(DecoAIEditorUI, EditorUI) {
         auto label = CCLabelBMFont::create("DA", "bigFont.fnt");
         if (!label) return;
         label->setScale(0.52f);
-        m_decoButton = CCMenuItemSpriteExtra::create(
+        m_fields->m_decoButton = CCMenuItemSpriteExtra::create(
             label, this, menu_selector(DecoAIEditorUI::onToggleDecoPanel)
         );
         auto menu = CCMenu::create();
-        if (!m_decoButton || !menu) return;
-        menu->addChild(m_decoButton);
+        if (!m_fields->m_decoButton || !menu) return;
+        menu->addChild(m_fields->m_decoButton);
         auto size = CCDirector::sharedDirector()->getWinSize();
         menu->setPosition({ size.width * 0.125f, size.height * 0.81f });
         addChild(menu, 1000);
@@ -252,7 +254,7 @@ class $modify(DecoAIEditorUI, EditorUI) {
         auto card = CCLayerColor::create(color, 356.f, h);
         if (!card) return;
         card->setPosition({22.f, y});
-        m_decoPanel->addChild(card, 1);
+        m_fields->m_decoPanel->addChild(card, 1);
     }
 
     void addPanelOption(char const* title, CCLabelBMFont*& value, float y, SEL_MenuHandler handler) {
@@ -262,7 +264,7 @@ class $modify(DecoAIEditorUI, EditorUI) {
             titleLabel->setAnchorPoint({0.f, 0.5f});
             titleLabel->setScale(0.34f);
             titleLabel->setPosition({38.f, y + 3.f});
-            m_decoPanel->addChild(titleLabel, 3);
+            m_fields->m_decoPanel->addChild(titleLabel, 3);
         }
         value = CCLabelBMFont::create("", "bigFont.fnt");
         if (!value) return;
@@ -272,49 +274,49 @@ class $modify(DecoAIEditorUI, EditorUI) {
         if (!button || !menu) return;
         menu->addChild(button);
         menu->setPosition({245.f, y + 3.f});
-        m_decoPanel->addChild(menu, 4);
+        m_fields->m_decoPanel->addChild(menu, 4);
     }
 
     void createDecoPanel() {
         auto size = CCDirector::sharedDirector()->getWinSize();
         const float panelW = std::min(410.f, size.width - 24.f);
         const float panelH = std::min(390.f, size.height - 24.f);
-        m_decoPanel = CCLayerColor::create({ 13, 9, 31, 250 }, panelW, panelH);
-        if (!m_decoPanel) return;
-        m_decoPanel->setPosition({ (size.width - panelW) / 2.f, (size.height - panelH) / 2.f });
-        m_decoPanel->setZOrder(1001);
-        addChild(m_decoPanel);
+        m_fields->m_decoPanel = CCLayerColor::create({ 13, 9, 31, 250 }, panelW, panelH);
+        if (!m_fields->m_decoPanel) return;
+        m_fields->m_decoPanel->setPosition({ (size.width - panelW) / 2.f, (size.height - panelH) / 2.f });
+        m_fields->m_decoPanel->setZOrder(1001);
+        addChild(m_fields->m_decoPanel);
 
         // Purple frame and inset give the panel a real app-like surface.
         auto frame = CCLayerColor::create({ 111, 55, 184, 255 }, panelW, panelH);
         if (frame) {
             frame->setPosition({0.f, 0.f});
-            m_decoPanel->addChild(frame, -1);
+            m_fields->m_decoPanel->addChild(frame, -1);
         }
         auto inset = CCLayerColor::create({ 20, 13, 43, 255 }, panelW - 4.f, panelH - 4.f);
         if (inset) {
             inset->setPosition({2.f, 2.f});
-            m_decoPanel->addChild(inset, 0);
+            m_fields->m_decoPanel->addChild(inset, 0);
         }
 
         auto header = CCLayerColor::create({ 57, 29, 101, 255 }, panelW - 4.f, 76.f);
         if (header) {
             header->setPosition({2.f, panelH - 78.f});
-            m_decoPanel->addChild(header, 2);
+            m_fields->m_decoPanel->addChild(header, 2);
         }
         auto heading = CCLabelBMFont::create("DECO AI", "bigFont.fnt");
         if (heading) {
             heading->setScale(0.78f);
             heading->setAnchorPoint({0.f, 0.5f});
             heading->setPosition({22.f, panelH - 31.f});
-            m_decoPanel->addChild(heading, 3);
+            m_fields->m_decoPanel->addChild(heading, 3);
         }
         auto subtitle = CCLabelBMFont::create("AI-POWERED LEVEL DECORATOR", "bigFont.fnt");
         if (subtitle) {
             subtitle->setScale(0.30f);
             subtitle->setAnchorPoint({0.f, 0.5f});
             subtitle->setPosition({24.f, panelH - 55.f});
-            m_decoPanel->addChild(subtitle, 3);
+            m_fields->m_decoPanel->addChild(subtitle, 3);
         }
 
         auto closeLabel = CCLabelBMFont::create("X", "bigFont.fnt");
@@ -325,7 +327,7 @@ class $modify(DecoAIEditorUI, EditorUI) {
             if (close && menu) {
                 menu->addChild(close);
                 menu->setPosition({panelW - 25.f, panelH - 28.f});
-                m_decoPanel->addChild(menu, 5);
+                m_fields->m_decoPanel->addChild(menu, 5);
             }
         }
 
@@ -335,7 +337,7 @@ class $modify(DecoAIEditorUI, EditorUI) {
             section->setScale(0.36f);
             section->setAnchorPoint({0.f, 0.5f});
             section->setPosition({left, panelH - 100.f});
-            m_decoPanel->addChild(section, 3);
+            m_fields->m_decoPanel->addChild(section, 3);
         }
 
         addPanelOption("AI SPECIALIST", g_agentLabel, panelH - 137.f, menu_selector(DecoAIEditorUI::onAgent));
@@ -349,7 +351,7 @@ class $modify(DecoAIEditorUI, EditorUI) {
             auto chip = CCLayerColor::create({palette.colors[i].r, palette.colors[i].g, palette.colors[i].b, 255}, 22.f, 10.f);
             if (chip) {
                 chip->setPosition({panelW - 125.f + i * 25.f, 13.f});
-                m_decoPanel->addChild(chip, 3);
+                m_fields->m_decoPanel->addChild(chip, 3);
             }
         }
 
@@ -357,7 +359,7 @@ class $modify(DecoAIEditorUI, EditorUI) {
             auto bg = CCLayerColor::create(color, width, 38.f);
             if (bg) {
                 bg->setPosition({(panelW - width) / 2.f, y - 19.f});
-                m_decoPanel->addChild(bg, 2);
+                m_fields->m_decoPanel->addChild(bg, 2);
             }
             auto label = CCLabelBMFont::create(text, "bigFont.fnt");
             if (!label) return;
@@ -367,16 +369,16 @@ class $modify(DecoAIEditorUI, EditorUI) {
             if (!button || !menu) return;
             menu->addChild(button);
             menu->setPosition({panelW / 2.f, y});
-            m_decoPanel->addChild(menu, 4);
+            m_fields->m_decoPanel->addChild(menu, 4);
         };
         makeAction("GENERATE DECORATION", 69.f, {112, 54, 184, 255}, menu_selector(DecoAIEditorUI::onAutoDeco), panelW - 44.f);
         makeAction("UNDO LAST GENERATION", 25.f, {55, 45, 76, 255}, menu_selector(DecoAIEditorUI::onUndoDeco), panelW - 44.f);
 
         updateOptionLabels();
-        m_decoPanel->setVisible(false);
+        m_fields->m_decoPanel->setVisible(false);
     }
     void onToggleDecoPanel(CCObject*) {
-        if (m_decoPanel) m_decoPanel->setVisible(!m_decoPanel->isVisible());
+        if (m_fields->m_decoPanel) m_fields->m_decoPanel->setVisible(!m_fields->m_decoPanel->isVisible());
     }
 
     void updateOptionLabels() {
