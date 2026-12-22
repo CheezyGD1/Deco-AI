@@ -24,7 +24,6 @@
       "name": "AI Worker URL",
       "description": "Cloudflare Worker endpoint. The CheezyT planner URL is prefilled.",
       "default": "https://cheezyt-deco-ai.reynardabeyie98.workers.dev"
-    },
-
+    }
   }
 }
