@@ -422,15 +422,13 @@ class $modify(DecoAIEditorUI, EditorUI) {
         }
 
         const auto endpoint = Mod::get()->getSettingValue<std::string>("worker-url");
-        const auto accessKey = Mod::get()->getSettingValue<std::string>("access-key");
-        if (endpoint.empty() || accessKey.empty()) {
-            Notification::create("Set Worker URL and access key in DECO AI settings", NotificationIcon::Error)->show();
+        if (endpoint.empty()) {
+            Notification::create("Set the AI Worker URL in DECO AI settings", NotificationIcon::Error)->show();
             return;
         }
         auto payload = makeAIRequest(bounds, getSelectedObjects());
         auto request = web::WebRequest()
             .header("Content-Type", "application/json")
-            .header("X-DecoAI-Key", accessKey)
             .bodyJSON(payload)
             .timeout(asp::Duration::fromSecs(90));
         Notification::create("AI is designing your decoration...", NotificationIcon::Info)->show();
