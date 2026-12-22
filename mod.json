@@ -17,7 +17,7 @@
     "ai-title": {
       "type": "title",
       "name": "Deco AI Planner",
-      "description": "Choose a specialist AI role and visual template. Connect to the CheezyT Cloudflare Worker."
+      "description": "Choose a specialist AI role and visual template. The shared AI service works without a personal key."
     },
     "worker-url": {
       "type": "string",
@@ -25,11 +25,6 @@
       "description": "Cloudflare Worker endpoint. The CheezyT planner URL is prefilled.",
       "default": "https://cheezyt-deco-ai.reynardabeyie98.workers.dev"
     },
-    "access-key": {
-      "type": "string",
-      "name": "Worker Access Key",
-      "description": "The private shared key for this Worker. This is not your Cloudflare API token.",
-      "default": ""
-    }
+
   }
 }
